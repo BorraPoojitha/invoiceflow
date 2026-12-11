@@ -47,7 +47,9 @@ Open `http://localhost:5173`.
 “Create an invoice in InvoiceFlow for ABC Technologies for website development services. Add UI design for ₹10,000, frontend development for ₹20,000, and deployment for ₹5,000. Apply 18% GST, set the due date to 15 days from today, and add a thank-you note. Save it as a draft.”
 
 ## MCP authentication
-For local development, set `MCP_AUTH_TOKEN` and send `Authorization: Bearer <token>`. For production, configure `MCP_JWKS_URI`, `MCP_JWT_ISSUER`, and `MCP_JWT_AUDIENCE`. The server validates Supabase JWTs and derives ownership from the subject claim. Claude must connect through its remote custom connector flow using the deployed `/mcp` URL.
+For local development, set `MCP_AUTH_TOKEN` and send `Authorization: Bearer <token>`. For production, configure `MCP_JWKS_URI`, `MCP_JWT_ISSUER`, and `MCP_JWT_AUDIENCE`. The server accepts either a valid Supabase JWT or the configured MCP static bearer token. Ownership remains scoped by the JWT `sub` claim or the configured development user for the static token.
+
+For Claude custom connectors: open Claude Settings → Connectors, add a custom remote connector, and enter `https://invoiceflow-28ev.onrender.com/mcp`. If Claude's connector UI requests OAuth, the deployed server must be given an OAuth/DCR auth provider before direct Claude login can complete. Until that OAuth provider is configured, Claude Code or MCP Inspector can verify the server using an explicit bearer token and the reviewer JWT.
 
 ## Tests
 ```powershell
