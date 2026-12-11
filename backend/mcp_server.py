@@ -182,6 +182,12 @@ async def get_user_id(ctx: Context) -> str:
             if subject:
                 return subject
         request=ctx.get_http_request()
+        if request:
+            scope_user=getattr(request,"scope",{}).get("user")
+            scope_access=getattr(scope_user,"access_token",None)
+            scope_subject=(getattr(scope_access,"claims",None) or {}).get("sub")
+            if scope_subject:
+                return scope_subject
         authz=request.headers.get("authorization") if request else None
         if authz and authz.startswith("Bearer "):
             token=authz.split(" ",1)[1]
