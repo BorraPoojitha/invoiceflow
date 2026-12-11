@@ -58,4 +58,8 @@ Free is a 5-invoice-per-month acquisition tier. Pro at ₹499/month is the targe
 Backend health and docs have been verified over HTTPS. MCP database execution remains pending until the Render Supabase service-role environment variables are confirmed at runtime.
 
 ## Reviewer login instructions
-Create a Supabase Auth account using the sign-up form, or invite an account in Supabase Authentication. If a dedicated reviewer account is required, create it in Supabase Dashboard → Authentication → Users → Add user, disable email confirmation for the account if appropriate, and supply credentials out of band to the reviewer.
+Live reviewer account:
+- Email: `invoiceflow-assignment-ca1134b9418e4cc3adbd281381ec5587@example.com`
+- Password: `InvoiceFlow-Reviewer-2026!`
+
+Open the live website, select Sign In, and enter these credentials. The account is stored in Supabase Auth and can create, edit, publish, delete, and track invoices.
