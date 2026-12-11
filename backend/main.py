@@ -13,13 +13,13 @@ try:
     from .invoice_service import InvoiceService
     from .models import InvoiceIn
     from .pdf import generate_pdf
-    from .mcp_server import mcp
+    from .mcp_server import mcp, oauth_provider
 except ImportError:
     from auth import get_user_id
     from invoice_service import InvoiceService
     from models import InvoiceIn
     from pdf import generate_pdf
-    from mcp_server import mcp
+    from mcp_server import mcp, oauth_provider
 
 frontends=[origin.strip() for origin in os.getenv("FRONTEND_URL","http://localhost:5173").split(",") if origin.strip()]
 mcp_app=mcp.http_app(path="/",stateless_http=True)
@@ -124,5 +124,43 @@ async def private_pdf(invoice_id:str,user_id:str=Depends(get_user_id)):
     if not invoice: raise HTTPException(404,"Invoice not found")
     pdf=generate_pdf(invoice)
     return StreamingResponse(iter([pdf]),media_type="application/pdf",headers={"Content-Disposition":f"attachment; filename={invoice['invoice_number']}.pdf"})
+
+@app.post("/oauth/authorize/complete")
+async def complete_oauth_authorization(state: str, user_id: str = Depends(get_user_id)):
+    if oauth_provider is None:
+        raise HTTPException(503,"OAuth is not configured")
+    try:
+        redirect_uri = await oauth_provider.complete_authorization(state, user_id)
+        return {"redirect_uri": redirect_uri}
+    except ValueError as exc:
+        raise HTTPException(400,str(exc))
+
+@app.get("/.well-known/oauth-authorization-server")
+@app.get("/.well-known/oauth-authorization-server/mcp")
+@app.get("/mcp/.well-known/oauth-authorization-server")
+async def oauth_authorization_metadata():
+    mcp_url=os.getenv("MCP_PUBLIC_URL","https://invoiceflow-28ev.onrender.com/mcp").rstrip("/")
+    return {
+        "issuer":mcp_url,
+        "authorization_endpoint":f"{mcp_url}/authorize",
+        "token_endpoint":f"{mcp_url}/token",
+        "registration_endpoint":f"{mcp_url}/register",
+        "revocation_endpoint":f"{mcp_url}/revoke",
+        "response_types_supported":["code"],
+        "grant_types_supported":["authorization_code","refresh_token"],
+        "token_endpoint_auth_methods_supported":["none","client_secret_post"],
+        "code_challenge_methods_supported":["S256"],
+        "scopes_supported":["read","write"],
+    }
+
+@app.get("/.well-known/oauth-protected-resource")
+@app.get("/.well-known/oauth-protected-resource/mcp")
+@app.get("/.well-known/oauth-protected-resource/mcp/")
+@app.get("/mcp/.well-known/oauth-protected-resource")
+@app.get("/mcp/.well-known/oauth-protected-resource/mcp")
+@app.get("/mcp/.well-known/oauth-protected-resource/mcp/")
+async def oauth_protected_resource_metadata():
+    mcp_url=os.getenv("MCP_PUBLIC_URL","https://invoiceflow-28ev.onrender.com/mcp").rstrip("/")
+    return {"resource":mcp_url+"/","authorization_servers":[mcp_url],"scopes_supported":["read","write"],"bearer_methods_supported":["header"]}
 
 app.mount("/mcp",mcp_app)
