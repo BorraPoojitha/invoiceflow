@@ -1,0 +1,11 @@
+fastapi==0.115.12
+uvicorn[standard]==0.35.0
+fastmcp==2.13.3
+httpx==0.28.1
+python-jose[cryptography]==3.5.0
+python-multipart==0.0.20
+reportlab==4.4.1
+pydantic==2.11.7
+python-dotenv==1.1.0
+pytest==8.4.0
+pytest-asyncio==1.1.1

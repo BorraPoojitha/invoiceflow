@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: invoiceflow-api
+    runtime: python
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: MCP_JWKS_URI
+        sync: false
+      - key: MCP_JWT_ISSUER
+        sync: false
+      - key: MCP_JWT_AUDIENCE
+        value: authenticated
