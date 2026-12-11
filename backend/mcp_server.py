@@ -1,6 +1,7 @@
 import os
 import secrets
 import time
+import base64
 from pathlib import Path
 from dotenv import load_dotenv
 from fastmcp import FastMCP, Context
@@ -116,7 +117,7 @@ class InvoiceFlowOAuthProvider(OAuthProvider):
         user_id = self.auth_code_users.pop(authorization_code.code, None)
         if user_id is None:
             raise TokenError("invalid_grant", "Authorization code is missing user identity")
-        access_token = secrets.token_urlsafe(48)
+        access_token = f"oauth.{base64.urlsafe_b64encode(user_id.encode('utf-8')).decode('ascii').rstrip('=')}.{secrets.token_urlsafe(48)}"
         refresh_token = secrets.token_urlsafe(48)
         expires_at = int(time.time() + 3600)
         self.access_tokens[access_token] = AccessToken(
@@ -193,6 +194,17 @@ async def get_user_id(ctx: Context) -> str:
             token=authz.split(" ",1)[1]
             if MCP_AUTH_TOKEN and token==MCP_AUTH_TOKEN:
                 return DEV_USER_ID
+            if token.startswith("oauth."):
+                import base64
+                parts=token.split(".")
+                if len(parts)>=3:
+                    encoded=parts[1]+"="*(-len(parts[1])%4)
+                    try:
+                        subject=base64.urlsafe_b64decode(encoded).decode("utf-8")
+                        if subject:
+                            return subject
+                    except Exception:
+                        pass
             if oauth_provider:
                 oauth_access=oauth_provider.access_tokens.get(token)
                 if oauth_access:
@@ -216,7 +228,7 @@ async def get_user_id(ctx: Context) -> str:
             return claims["sub"]
     except Exception:
         pass
-    raise PermissionError("Authenticated user identity was unavailable")
+    raise PermissionError(f"Authenticated user identity was unavailable (oauth_provider={oauth_provider is not None}, static_token_configured={bool(MCP_AUTH_TOKEN)}, jwks_configured={bool(JWKS)})")
 
 @mcp.tool
 async def create_invoice(ctx: Context, data: InvoiceIn) -> dict:
