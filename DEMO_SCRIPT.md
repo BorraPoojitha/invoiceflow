@@ -12,8 +12,8 @@
 ## Live product demonstration — 120 seconds
 1. Open the landing page and show the paid/proposed pricing distinction.
 2. Sign in and open Dashboard, explaining the live summaries.
-3. Open Claude and give the demo prompt for ABC Technologies.
-4. Show Claude calling `create_invoice`, then return to Dashboard and open the Draft invoice.
+3. Open Claude and connect the deployed MCP connector URL: `https://invoiceflow-28ev.onrender.com/mcp`.
+4. Give the ABC Technologies demo prompt and show Claude calling `create_invoice`; direct Claude UI verification is the final manual step, while the live MCP client test is already verified.
 5. Edit or verify the ₹35,000 subtotal, ₹6,300 GST, and ₹41,300 total.
 6. Save and publish, copy the public link, open it without logging in, and download the PDF.
 7. Return to the owner dashboard and mark the invoice paid.

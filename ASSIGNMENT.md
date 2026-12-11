@@ -55,7 +55,7 @@ Free is a 5-invoice-per-month acquisition tier. Pro at ₹499/month is the targe
 ## MCP URL
 `MCP_URL=https://invoiceflow-28ev.onrender.com/mcp`
 
-Backend health and docs have been verified over HTTPS. MCP database execution remains pending until the Render Supabase service-role environment variables are confirmed at runtime.
+Backend health, database persistence, public sharing, PDF, and payment workflows have been verified over HTTPS. Direct Claude UI creation requires the manual connector test described in the README.
 
 ## Reviewer login instructions
 Live reviewer account:
@@ -63,3 +63,15 @@ Live reviewer account:
 - Password: `InvoiceFlow-Reviewer-2026!`
 
 Open the live website, select Sign In, and enter these credentials. The account is stored in Supabase Auth and can create, edit, publish, delete, and track invoices.
+
+## Verified deployment status
+- Frontend: `https://invoiceflow-two-zeta.vercel.app` — verified HTTP 200.
+- Backend: `https://invoiceflow-28ev.onrender.com` — health and docs verified over HTTPS.
+- MCP: `https://invoiceflow-28ev.onrender.com/mcp` — HTTPS transport and all six tools verified.
+- Database: live invoice create, update, publish, public PDF, paid status, and cross-user ownership isolation verified.
+- Direct Claude application invoice creation: manual custom-connector step remains; it must be completed and visually verified in the Claude UI before being claimed in the final submission.
+
+## Original requirements gap review
+Implemented: landing page, Supabase authentication, dashboard, invoice CRUD, deterministic totals, publish/public links, public PDF, paid status, MCP tools, RLS, migrations, deployment configs, tests, and live HTTPS hosting.
+
+Still future or not fully implemented: subscription billing and plan enforcement, automatic overdue status updates, full business-profile editor, team roles, custom branding, advanced reporting, and a browser UI for users to enter an MCP bearer token. These are clearly separated from the working MVP core.

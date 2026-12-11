@@ -1,6 +1,7 @@
 import os
 from fastmcp import FastMCP, Context
 from fastmcp.server.auth.providers.jwt import JWTVerifier, StaticTokenVerifier
+from fastmcp.server.auth import TokenVerifier, AccessToken
 
 try:
     from .models import InvoiceIn
@@ -13,12 +14,23 @@ MCP_AUTH_TOKEN=os.getenv("MCP_AUTH_TOKEN")
 JWKS=os.getenv("MCP_JWKS_URI")
 DEV_USER_ID=os.getenv("DEV_USER_ID","00000000-0000-0000-0000-000000000001")
 
-if JWKS:
-    auth=JWTVerifier(jwks_uri=JWKS,issuer=os.getenv("MCP_JWT_ISSUER"),audience=os.getenv("MCP_JWT_AUDIENCE","authenticated"),algorithm="ES256")
-elif MCP_AUTH_TOKEN:
-    auth=StaticTokenVerifier(tokens={MCP_AUTH_TOKEN:{"client_id":DEV_USER_ID,"scopes":["read","write"]}},required_scopes=["read"])
+class InvoiceFlowTokenVerifier(TokenVerifier):
+    def __init__(self, static_token: str | None, jwks_uri: str | None, issuer: str | None, audience: str):
+        super().__init__(required_scopes=["read"])
+        self.static_token = static_token
+        self.jwt_verifier = JWTVerifier(jwks_uri=jwks_uri, issuer=issuer, audience=audience, algorithm="ES256") if jwks_uri else None
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        if self.static_token and token == self.static_token:
+            return AccessToken(token=token, client_id=DEV_USER_ID, scopes=["read", "write"], claims={"sub": DEV_USER_ID})
+        if self.jwt_verifier:
+            return await self.jwt_verifier.verify_token(token)
+        return None
+
+if JWKS or MCP_AUTH_TOKEN:
+    auth = InvoiceFlowTokenVerifier(MCP_AUTH_TOKEN, JWKS, os.getenv("MCP_JWT_ISSUER"), os.getenv("MCP_JWT_AUDIENCE", "authenticated"))
 else:
-    auth=None
+    auth = None
 
 mcp=FastMCP("InvoiceFlow",auth=auth)
 service=InvoiceService()
