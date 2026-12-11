@@ -20,7 +20,7 @@ except ImportError:
     from pdf import generate_pdf
     from mcp_server import mcp
 
-frontends=[os.getenv("FRONTEND_URL","http://localhost:5173")]
+frontends=[origin.strip() for origin in os.getenv("FRONTEND_URL","http://localhost:5173").split(",") if origin.strip()]
 mcp_app=mcp.http_app(path="/",stateless_http=True)
 
 @asynccontextmanager
