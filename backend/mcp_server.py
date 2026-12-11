@@ -181,6 +181,12 @@ async def get_user_id(ctx: Context) -> str:
             token=authz.split(" ",1)[1]
             if MCP_AUTH_TOKEN and token==MCP_AUTH_TOKEN:
                 return DEV_USER_ID
+            if oauth_provider:
+                oauth_access=oauth_provider.access_tokens.get(token)
+                if oauth_access:
+                    subject=(oauth_access.claims or {}).get("sub")
+                    if subject:
+                        return subject
             parts=token.split(".")
             if len(parts)==3:
                 import base64, json
