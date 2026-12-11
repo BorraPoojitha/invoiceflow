@@ -29,7 +29,7 @@ async def lifespan(app:FastAPI):
         yield
 
 app=FastAPI(title="InvoiceFlow API",version="1.0.0",lifespan=lifespan)
-app.add_middleware(CORSMiddleware,allow_origins=frontends,allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
+app.add_middleware(CORSMiddleware,allow_origins=frontends,allow_origin_regex=r"^https://([a-z0-9-]+\.)*vercel\.app$",allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
 service=InvoiceService()
 
 @app.get("/health")
