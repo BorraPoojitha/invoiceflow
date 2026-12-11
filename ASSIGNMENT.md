@@ -49,11 +49,13 @@ Free is a 5-invoice-per-month acquisition tier. Pro at ₹499/month is the targe
 - Team permissions, audit logs, and SSO
 - International currencies and compliance expansion
 
-## Live application URL placeholder
-`LIVE_APPLICATION_URL=https://[your-vercel-app].vercel.app`
+## Live application URL
+`LIVE_APPLICATION_URL=https://invoiceflow-two-zeta.vercel.app`
 
-## MCP URL placeholder
-`MCP_URL=https://[your-render-service].onrender.com/mcp`
+## MCP URL
+`MCP_URL=https://invoiceflow-28ev.onrender.com/mcp`
+
+Backend health and docs have been verified over HTTPS. MCP database execution remains pending until the Render Supabase service-role environment variables are confirmed at runtime.
 
 ## Reviewer login instructions
 Create a Supabase Auth account using the sign-up form, or invite an account in Supabase Authentication. If a dedicated reviewer account is required, create it in Supabase Dashboard → Authentication → Users → Add user, disable email confirmation for the account if appropriate, and supply credentials out of band to the reviewer.
