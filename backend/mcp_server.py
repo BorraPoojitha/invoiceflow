@@ -8,6 +8,7 @@ from fastmcp.server.auth import TokenVerifier
 from fastmcp.server.auth.auth import OAuthProvider, ClientRegistrationOptions, RevocationOptions
 from mcp.server.auth.provider import AccessToken, AuthorizationCode, AuthorizationParams, AuthorizeError, RefreshToken, TokenError, construct_redirect_uri
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+from mcp.server.auth.middleware.auth_context import get_access_token
 from fastmcp.server.auth.providers.jwt import JWTVerifier, StaticTokenVerifier
 
 load_dotenv(Path(__file__).with_name('.env'))
@@ -175,6 +176,11 @@ service=InvoiceService()
 
 async def get_user_id(ctx: Context) -> str:
     try:
+        authenticated_access=get_access_token()
+        if authenticated_access:
+            subject=(authenticated_access.claims or {}).get("sub")
+            if subject:
+                return subject
         request=ctx.get_http_request()
         authz=request.headers.get("authorization") if request else None
         if authz and authz.startswith("Bearer "):
