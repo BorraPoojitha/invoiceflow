@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, JSONResponse
 from starlette.responses import Response
 from dotenv import load_dotenv
+import httpx
 load_dotenv()
 
 try:
@@ -33,7 +34,19 @@ app.add_middleware(CORSMiddleware,allow_origins=frontends,allow_origin_regex=r"^
 service=InvoiceService()
 
 @app.get("/health")
-async def health(): return {"status":"healthy","service":"InvoiceFlow API"}
+async def health():
+    result={"status":"healthy","service":"InvoiceFlow API","database_configured":False,"database_api_key_valid":False}
+    supabase_url=os.getenv("SUPABASE_URL","")
+    service_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY","")
+    if supabase_url and service_key:
+        result["database_configured"] = True
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.get(f"{supabase_url}/rest/v1/invoices?select=id&limit=1",headers={"apikey":service_key,"Authorization":f"Bearer {service_key}"})
+            result["database_api_key_valid"] = response.status_code == 200
+        except Exception:
+            result["database_api_key_valid"] = False
+    return result
 
 @app.get("/api/dashboard")
 async def dashboard(user_id:str=Depends(get_user_id)):
