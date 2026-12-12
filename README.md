@@ -79,7 +79,7 @@ The signup trigger creates profile and business rows. User deletion cascades thr
 
 ### Authentication and authorization
 
-The browser attaches its Supabase access token to private REST requests. FastAPI asks Supabase `/auth/v1/user` for the UUID. The backend uses a privileged key for PostgREST, so service queries must enforce ownership even with RLS enabled. Private callers never choose the owner in a request body. Public API reads require a matching token and non-Draft status. Review the separate direct database access caveat below.
+The browser attaches its Supabase access token to private REST requests. FastAPI asks Supabase `/auth/v1/user` for the UUID. The backend uses a privileged key for PostgREST, so service queries must enforce ownership even with RLS enabled. Private callers never choose the owner in a request body. Public API reads require a matching token and non-Draft status. Direct database reads use owner policies even for published records.
 
 ### Claude OAuth flow
 
@@ -179,7 +179,7 @@ Copy examples only on first setup. On Unix use `python3.12 -m venv .venv`, `.ven
 
 ### Supabase configuration
 
-1. Create a Supabase project and run [migration.sql](supabase/migration.sql) in its SQL editor. Review the public SELECT policies below before uploading sensitive data.
+1. Create a Supabase project and run [migration.sql](supabase/migration.sql) in its SQL editor. For an existing deployment of the original schema, run [secure_published_invoices.sql](supabase/secure_published_invoices.sql) in the SQL editor instead. It updates permissions in one transaction and preserves invoices and sharing tokens. Run the [read-only check](supabase/verify_invoice_access.sql) afterward.
 2. Enable email/password login. Set the site URL and permitted redirects for your frontend, including `http://localhost:5173` during development. Choose whether email confirmation is required.
 3. Copy the project URL, browser-safe anon key and server-only service role key to their respective files. For direct MCP JWT validation the verifier expects ES256 signing and the configured issuer and audience.
 4. Register a test user after applying the migration. If confirmation is enabled, follow the email link and sign in again. The app does not implement a separate verification screen.
@@ -241,15 +241,15 @@ See the [capture checklist](docs/screenshots/README.md) for filenames, captions 
 
 ## Security and data privacy
 
-- Do not commit credentials, share OAuth responses or send sensitive billing details to Claude without permission. Use synthetic data for demonstrations. Rotate previously committed test passwords and invalidate old sessions before review.
-- **Public data risk.** The HTTP API checks the sharing token, but the SQL migration grants anonymous reads of all non-Draft invoices with a public token and their lines without proving possession of the token. Public JSON includes invoice fields and client contact information. Restrict direct database access and review exposed fields before processing confidential records.
+- Do not commit credentials, share OAuth responses or send sensitive billing details to Claude without permission. Use synthetic data for demonstrations. The three exposed test accounts have been disabled and their passwords rotated. Use fresh reviewer identities.
+- **Published records.** Anonymous users have no direct invoice or line-item access. The backend checks the public token and excludes drafts before returning JSON or a PDF. Anyone holding a valid link can see the published details, including client contact information. Previously shared links remain valid. Review older links for possible exposure before relying on their confidentiality.
 - The static MCP credential is accepted when configured. Keep it unset in production. The CORS configuration also permits Vercel subdomains. Restrict origins and add per-tool write checks before broader rollout.
 
 ## Known limitations and next steps
 
 Web amounts use ₹ even for other currencies and dashboard totals combine currencies without conversion. PDFs use the selected currency. The editor uses default payment instructions. The PDF is a single-page layout. Copying a public link republishes and changes the URL and status. Number allocation and multi-request writes can race or partially complete. There is no automatic overdue job, live push, subscription enforcement or payment reconciliation.
 
-Priorities are stricter publication policies, persistent OAuth storage, transactional numbering and line updates, currency-aware reporting, multi-page PDFs and reminders. See [business assumptions and roadmap](ASSIGNMENT.md) for proposed plans and customer acquisition.
+Priorities are persistent OAuth storage, transactional numbering and line updates, currency-aware reporting, multi-page PDFs and reminders. See [business assumptions and roadmap](ASSIGNMENT.md) for proposed plans and customer acquisition.
 
 ## Conclusion
 

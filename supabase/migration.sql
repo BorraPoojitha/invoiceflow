@@ -86,14 +86,6 @@ create policy "invoice items via owner" on public.invoice_line_items for all usi
   exists (select 1 from public.invoices i where i.id=invoice_id and i.user_id=auth.uid())
 );
 
-create policy "published invoice public read" on public.invoices for select using (status <> 'Draft' and public_token is not null);
-create policy "published invoice items public read" on public.invoice_line_items for select using (
-  exists (
-    select 1 from public.invoices i
-    where i.id=invoice_id and i.status <> 'Draft' and i.public_token is not null
-  )
-);
-
 create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path=public as $$
 begin
   insert into public.profiles(id,email,full_name) values (new.id,new.email,coalesce(new.raw_user_meta_data->>'full_name',''));
@@ -108,6 +100,11 @@ notify pgrst, 'reload schema';
 
 grant usage on schema public to anon, authenticated, service_role;
 grant all privileges on all tables in schema public to service_role;
-grant select on public.profiles, public.business_profiles, public.clients, public.invoices, public.invoice_line_items to anon, authenticated;
+grant select on public.profiles, public.business_profiles, public.clients, public.invoices, public.invoice_line_items to authenticated;
+revoke all privileges on public.invoices, public.invoice_line_items from anon, public;
 grant insert, update, delete on public.profiles, public.business_profiles, public.clients, public.invoices, public.invoice_line_items to authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+
+-- Row policies cannot constrain table-wide truncation.
+revoke truncate on public.profiles, public.business_profiles, public.clients,
+    public.invoices, public.invoice_line_items from anon, authenticated, public;

@@ -4,7 +4,7 @@
 
 ## Abstract
 
-InvoiceFlow turns service descriptions into stored invoices through a browser or six authenticated Claude tools. Both entry points share validation, decimal calculations and persistence. A worked example produces ₹41,300 from ₹35,000 of work and 18% tax. Automated tests and prior live protocol checks support the core workflow. Direct Claude interface evidence, reviewer credential rotation and a review of public database access remain outstanding.
+InvoiceFlow turns service descriptions into stored invoices through a browser or six authenticated Claude tools. Both entry points share validation, decimal calculations and persistence. A worked example produces ₹41,300 from ₹35,000 of work and 18% tax. Automated tests and prior live protocol checks support the core workflow. The security review retired the exposed test accounts and verified the new database policies. A direct Claude interface demonstration and email delivery check remain outstanding.
 
 ## Introduction and problem statement
 
@@ -34,7 +34,7 @@ These are workflow assumptions from the project brief. No user study or measured
 
 | Non-functional target | Design response | Boundary |
 |---|---|---|
-| Confidentiality | Session validation, owner filters, RLS, HTTPS | Public SELECT policies require tightening |
+| Confidentiality | Session validation, owner filters, RLS, HTTPS | Public links are bearer capabilities |
 | Integrity | Pydantic, Decimal, uniqueness constraints | Writes span several PostgREST calls |
 | Portability | Python 3.12 container, pinned backend requirements, npm lockfiles, embedded fonts | Hosted Supabase required for integration |
 | Reliability | Health endpoint and repeatable tests | No load, failover or uptime evidence |
@@ -104,7 +104,9 @@ erDiagram
 
 The migration enables pgcrypto and creates UUID keys. An insert trigger on `auth.users` seeds profiles. The schema permits multiple business profiles even though the trigger creates one. Invoice numbers are unique within an owner. Prices and totals use numeric(14,2), quantity numeric(12,3) and tax percent numeric(7,3). The schema can represent zero lines, while the input model requires at least one.
 
-Policies restrict private rows by `auth.uid()` and check line ownership through the parent. The API's service role bypasses these policies, making explicit owner filters essential. Published SELECT policies grant broader reads to database clients than the public HTTP routes. A token in a row is sufficient under those policies. The caller need not present it. Use synthetic records until policies and anonymous grants have been reviewed. The deployed policy definitions were not independently inspected.
+Policies restrict private rows by `auth.uid()` and check line ownership through the parent. The API's service role bypasses these policies, making explicit owner filters essential. The [live hardening migration](supabase/secure_published_invoices.sql) removed the public SELECT policies and revoked anonymous invoice and line privileges. Authenticated queries remain owner-scoped irrespective of publication status. Browser roles also lost table-wide TRUNCATE rights across all five application tables. The migration checks its assumptions before commit. The [verification query](supabase/verify_invoice_access.sql) inspects privileges without reading invoice contents.
+
+The previous policies allowed direct access to published rows, including their tokens. The migration preserves existing links and cannot determine whether someone previously copied them. Review sensitive legacy links separately. Republishing changes both the link and payment status.
 
 ## Modules and implementation details
 
@@ -194,8 +196,16 @@ Run pytest only under `tests/`. Calculation tests use known results. PDF tests i
 | Live OAuth with shared client | Passed in prior run at [7908286](https://github.com/BorraPoojitha/invoiceflow/commit/7908286) | Two temporary Supabase accounts, PKCE, refresh rotation and all six tools, including cross-user rejection. HTTP client, no Claude UI |
 | Browser numeric editing | Passed in prior run at [ea9c4e8](https://github.com/BorraPoojitha/invoiceflow/commit/ea9c4e8) | Chrome against deployed assets with intercepted API responses. Verified clearing, decimals, totals, creation and update payloads |
 | Live PDF rendering | Passed in prior run at 50fa69b | Private downloads for four currencies and public INR PDF. Six symbols per sample and both font weights verified |
-| Signup email, Claude application, full browser workflow | Pending | Complete [reviewer checklist](REVIEWER_GUIDE.md). No screenshot or video evidence included |
-| Fresh infrastructure, load and policy audit | Pending | No clean project migration, stress test or independent live RLS review in this audit |
+| Credential retirement | Verified live | Three enabled accounts associated with the old reviewer instructions and two test utilities were disabled. Passwords were replaced and discarded. Zero remaining Supabase session rows for those users. No accounts or invoices were removed during rotation |
+| Fresh signup and confirmation | Passed via generated signup link | Supabase generated a signup link for a temporary account. Verification set the confirmation timestamp and browser password login succeeded. No mailbox delivery or browser signup form was tested |
+| Production browser | Passed in headless Chrome | Live Vercel UI and Render API, no request mocks. Created a ?29,500 invoice, edited quantity to two, downloaded a PDF, published, opened the guest view and marked Paid. Search by client and number and Draft/Paid filters passed. Dashboard showed one invoice, ?59,000 invoiced and paid, zero outstanding |
+| Direct Supabase isolation | Passed live | Two fresh identities tested in both directions. Owner reads succeeded. Anonymous invoice and line reads returned 401. The other user saw empty arrays for drafts and published records. Cross-user and anonymous update and delete attempts affected no rows |
+| REST and sharing | Passed live | Foreign invoice details, private PDF, replacement, publication, payment and deletion returned 404. Valid public JSON and PDF worked after migration. Invalid links returned 404 |
+| OAuth and MCP | Passed live | Same registered client, two PKCE exchanges, refresh rotation and replay rejection. Each account invoked all six tools. Private reads and mutations remained scoped to the correct user |
+| Manual evidence | Pending | Actual email delivery, browser signup and direct Claude UI walkthrough. See the [reviewer checklist](REVIEWER_GUIDE.md) |
+| Infrastructure | Pending | No new-project provisioning or load test |
+
+The live verification removed only the temporary accounts it created and their associated test rows. The credential review used account status and administrative rotation without replaying published passwords. The project did not require changing any deployment keys. Historical commits were retained.
 
 Seven pytest cases passed with three warnings. The checks establish behavior in the stated contexts. A healthy endpoint alone cannot establish tool authorization or successful email delivery.
 
@@ -218,7 +228,7 @@ The repository implements a shared workflow for drafting, editing, publishing, d
 
 ## Future scope and conclusion
 
-First address credential rotation, public access policies, write scopes, atomic persistence and durable OAuth sessions. Next add multi-page PDFs, currency-aware reporting, overdue reminders and editable business profiles. Longer-term opportunities include team approvals, reconciliation and regional tax templates. The MVP demonstrates a functioning shared service. Submission still needs the direct Claude demonstration and reviewer evidence described below.
+First address tool-specific write scopes, atomic persistence and durable OAuth sessions. Next add multi-page PDFs, currency-aware reporting, overdue reminders and editable business profiles. Longer-term opportunities include team approvals, reconciliation and regional tax templates. The MVP demonstrates a functioning shared service. Submission still needs the direct Claude demonstration and reviewer evidence described below.
 
 ## References
 

@@ -1,6 +1,6 @@
 # InvoiceFlow reviewer guide
 
-Allow 10–15 minutes after account setup. Use fictional billing details. The migration permits broad reads of published data. Do not use real client information.
+Allow 10–15 minutes after account setup. Use fictional billing details. Public links grant anyone with the link access to that invoice. Keep them out of screenshots. Do not use real client information.
 
 ## Access and account setup
 

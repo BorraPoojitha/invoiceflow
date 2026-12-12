@@ -59,7 +59,7 @@ Backend health, database persistence, public sharing, PDF, and payment workflows
 
 ## Reviewer access and validation
 
-Follow the [reviewer guide](REVIEWER_GUIDE.md). Use self-registration or a fresh invitation delivered privately. Retire previous shared credentials before review.
+Follow the [reviewer guide](REVIEWER_GUIDE.md). Use self-registration or a fresh invitation delivered privately. Previously shared reviewer credentials have been retired.
 
 The [verification record](PROJECT_REPORT.md#verification-record) separates automated results from prior live checks. A recorded invoice creation in the Claude UI is still required.
 
