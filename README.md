@@ -2,7 +2,7 @@
 
 InvoiceFlow gives freelancers and small agencies two ways to manage the same invoices. Enter line items in the React editor or describe the work to Claude. FastAPI and FastMCP use one service to calculate totals, store drafts, generate PDFs and record payment status.
 
-[Live website](https://invoiceflow-two-zeta.vercel.app) · [Backend health](https://invoiceflow-28ev.onrender.com/health) · [REST docs](https://invoiceflow-28ev.onrender.com/docs) · [Reviewer guide](REVIEWER_GUIDE.md) · [Project report](PROJECT_REPORT.md) · [Demo script](DEMO_SCRIPT.md)
+[Live website](https://invoiceflow-two-zeta.vercel.app) · [Backend health](https://invoiceflow-28ev.onrender.com/health) · [REST docs](https://invoiceflow-28ev.onrender.com/docs) · [Reviewer guide](REVIEWER_GUIDE.md) · [Project report](PROJECT_REPORT.md) · 
 
 ## Problem and proposed solution
 
