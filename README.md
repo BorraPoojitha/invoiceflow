@@ -1,85 +1,256 @@
-# InvoiceFlow — From Conversation to Payment
+# InvoiceFlow
 
-## Stack
-- React + Vite + TypeScript + Tailwind
-- FastAPI + FastMCP Streamable HTTP
-- Supabase Auth and PostgreSQL
-- ReportLab PDF generation
+InvoiceFlow gives freelancers and small agencies two ways to manage the same invoices. Enter line items in the React editor or describe the work to Claude. FastAPI and FastMCP use one service to calculate totals, store drafts, generate PDFs and record payment status.
 
-## Local setup
+[Live website](https://invoiceflow-two-zeta.vercel.app) · [Backend health](https://invoiceflow-28ev.onrender.com/health) · [REST docs](https://invoiceflow-28ev.onrender.com/docs) · [Reviewer guide](REVIEWER_GUIDE.md) · [Project report](PROJECT_REPORT.md) · [Demo script](DEMO_SCRIPT.md)
 
-### 1. Supabase
-1. Create a Supabase project.
-2. Run `supabase/migration.sql` in the SQL Editor.
-3. Create an Auth user through Authentication → Users or the sign-up screen.
-4. Copy Project URL, anon key, and service-role key.
+## Problem and proposed solution
 
-### 2. Backend
+A freelancer who agrees on a price in chat often types it again into a spreadsheet, a PDF and a payment tracker. A later change can leave the copies inconsistent. InvoiceFlow keeps one stored invoice behind the web editor, Claude tools and published view. Claude extracts the requested action. The backend owns arithmetic and persistence.
+
+**Objectives** are to reduce re-entry, make totals reproducible, keep private operations scoped to the signed-in owner and let recipients read a published invoice without an account.
+
+## Key features
+
+- Email registration, password sign-in and sign-out through Supabase. Confirmation depends on project settings.
+- Dashboard with invoiced, paid, outstanding, count and up to ten recent records. Drafts count toward invoiced and outstanding.
+- Create, edit, duplicate and delete invoices. Search by client or number, case-insensitively, and filter by status.
+- Automatic numbering from `INV-1001`, multiple lines, decimal inputs, percentage tax, fixed discount and live preview.
+- Authenticated PDF downloads and public invoice pages with downloadable PDFs. Embedded Lato supports INR, USD, EUR and GBP.
+- Publish as Unpaid and manually mark Paid. No money moves through the application.
+- Six Claude tools over authenticated Streamable HTTP. Reopen the list or dashboard to fetch changes.
+
+## Technology and architecture
+
+| Layer | Implementation |
+|---|---|
+| Browser | React 18, React Router 7, TypeScript, Vite 6, Tailwind CSS 3, Supabase JS, Lucide, Sonner |
+| API | Python 3.12, FastAPI 0.115.12, Uvicorn, Pydantic 2, HTTPX |
+| Connector | FastMCP 2.13.3, OAuth authorization code with S256 PKCE, dynamic client registration |
+| Persistence | Supabase Auth, Postgres, PostgREST, row-level security (RLS) |
+| Documents and hosting | ReportLab 4.4.1, bundled Lato, Docker on Render, static SPA on Vercel |
+
+```mermaid
+flowchart LR
+  Owner --> Web[React on Vercel]
+  Web -->|Sign in| Auth[Supabase Auth]
+  Web -->|Bearer| API[FastAPI on Render]
+  Claude -->|OAuth| MCP[FastMCP at /mcp]
+  API -->|Validate session| Auth
+  API --> Service[InvoiceService]
+  MCP --> Service
+  Service -->|HTTPX and PostgREST| DB[(Supabase Postgres)]
+  Recipient -->|Published link| Web
+  Web -->|Public token| API
+  API --> PDF[ReportLab]
+```
+
+## Repository map
+
+```text
+frontend/src/main.tsx       Entry point importing App.clean.tsx
+frontend/src/App.clean.tsx  Active routes, editor, auth, connector and public view
+frontend/src/App.tsx        Alternate implementation outside the active entry point
+backend/main.py             HTTP routes, lifespan and MCP mount
+backend/auth.py             Supabase session validation
+backend/mcp_server.py       OAuth provider, identity resolution and six tools
+backend/models.py           Request validation
+backend/invoice_service.py  Calculations and PostgREST operations
+backend/pdf.py, fonts/      PDF layout, Unicode fonts and license
+supabase/migration.sql      Tables, grants, trigger and policies
+tests/                      Automated service, PDF and OAuth tests
+scripts/                    Optional integration utilities, some write live data
+docs/screenshots/           Capture checklist
+Dockerfile, render.yaml     Backend deployment
+vite.config.ts, vercel.json Root build and SPA routing
+```
+
+## Database and identity
+
+| Table | Key and relationship | Purpose |
+|---|---|---|
+| `profiles` | `id` references `auth.users.id` | Email and full name |
+| `business_profiles` | `user_id` references user | Business identity and contact fields |
+| `clients` | `user_id` references user | Name, email and address |
+| `invoices` | User plus optional client | Dates, currency, amounts, status, public token, notes and payment instructions |
+| `invoice_line_items` | `invoice_id` references invoice | Description, quantity, price, line total and ordering |
+
+The signup trigger creates profile and business rows. User deletion cascades through owned rows. Client deletion clears the invoice reference. Invoice deletion cascades to lines. Invoice numbers are unique per user and public tokens are unique across invoices. See the [migration](supabase/migration.sql) and [report](PROJECT_REPORT.md) for policy details.
+
+### Authentication and authorization
+
+The browser attaches its Supabase access token to private REST requests. FastAPI asks Supabase `/auth/v1/user` for the UUID. The backend uses a privileged key for PostgREST, so service queries must enforce ownership even with RLS enabled. Private callers never choose the owner in a request body. Public API reads require a matching token and non-Draft status. Review the separate direct database access caveat below.
+
+### Claude OAuth flow
+
+1. The connector discovers resource and authorization metadata, registers a client and sends the redirect URI, state and S256 challenge.
+2. The provider redirects to `/login?oauth_state=…`. The website uses a Supabase session to POST the state to `/oauth/authorize/complete`.
+3. The backend binds the authenticated UUID to a five-minute code and returns the registered callback URL. The client exchanges the code and verifier at `/mcp/token`.
+4. The provider issues an opaque one-hour access token and a refresh token. FastMCP retains the verified UUID in `claims.sub`. Each tool reads it from the request context and validates its UUID format.
+5. Refresh rotates the grant while retaining its user and client. Registration, codes and grants live in process memory. Reconnect after a restart.
+
+## MCP server and tool reference
+
+Use `https://invoiceflow-28ev.onrender.com/mcp` as the remote connector URL. The stateless HTTP transport is mounted at `/mcp/`. All six tools require a validated access token and user UUID. The provider requires `read` and advertises `read write`. The current handlers do not separately require `write` for mutations. FastMCP supplies `ctx` internally.
+
+### Shared invoice input
+
+Both create and update take a complete `data` object. This example is the argument object for `create_invoice`.
+
+```json
+{
+  "data": {
+    "client": {"name": "ABC Technologies", "email": "billing@example.com"},
+    "issue_date": "2026-12-12",
+    "due_date": "2026-12-27",
+    "currency": "INR",
+    "line_items": [
+      {"description": "UI design", "quantity": 1, "unit_price": 10000},
+      {"description": "Frontend", "quantity": 1, "unit_price": 20000},
+      {"description": "Deployment", "quantity": 1, "unit_price": 5000}
+    ],
+    "tax_percent": 18,
+    "discount_amount": 0
+  }
+}
+```
+
+| Field | Type and validation |
+|---|---|
+| `client` | Required object. `name` is a string of 1–200 characters. `email` is an optional nullable string. |
+| `issue_date`, `due_date` | Required dates. Use YYYY-MM-DD. No ordering constraint in the model. |
+| `line_items` | Required array of at least one object. Each requires `description` of 1–500 characters, numeric `quantity > 0` and numeric `unit_price >= 0`. |
+| `invoice_number` | Optional nullable string. Empty or omitted generates on create and preserves on update. |
+| `currency` | Three-character string, default INR. The UI offers INR, USD, EUR and GBP. Other codes print as text in PDFs. |
+| `tax_percent`, `discount_amount` | Numbers defaulting to zero. Tax is 0–100 inclusive. Discount is a nonnegative amount. |
+| `notes`, `payment_instructions` | Optional nullable strings. |
+
+### Tool contracts
+
+Use the stored `id` as `invoice_id`, a required string on single-record operations. It identifies a database UUID, distinct from the displayed invoice number. All examples assume the connected owner's account. For prompts referring to a previous result, keep the same conversation.
+
+| Tool and purpose | Caller input and checks | Successful output | Example Claude prompt |
+|---|---|---|---|
+| `create_invoice` saves an owned draft | `data` as above. Number must be unique for the owner. | `id`, `invoice_number`, `total_amount`, `status`, `dashboard_url` | “Create an INR draft for ABC Technologies, issue 12 Dec 2026, due 27 Dec 2026, one design service at 10000, 18% tax.” |
+| `list_invoices` finds owned rows | Optional `status` string or null. Exact filter, no enum validation. Omit for all. | `count`, `invoices` array with client name and email, newest first | “List my Draft invoices.” |
+| `get_invoice` retrieves details | `invoice_id` belonging to caller | Invoice row with `clients` and `invoice_line_items` | “Get the draft you just created and show its line items.” |
+| `update_invoice` replaces details and lines | `invoice_id` plus full `data`. Same validation as create. Omitted optional fields can reset. | Updated detail row including client and lines | “Retrieve that invoice, retain all fields and lines, change the discount to 500 and save it.” |
+| `publish_invoice` issues a sharing link | Owned `invoice_id`. Republishing rotates the token and sets Unpaid again. | `id`, `status`, `public_url` | “Publish that invoice once and return the link.” |
+| `mark_invoice_paid` records payment | Owned `invoice_id`. No payment processor or prior-status check. | `id`, `status` | “Mark that invoice paid and confirm the status.” |
+
+Malformed arguments can fail tool validation. Missing or foreign records return an error such as `Invoice not found`. Check for an `error` field before using a result. Never supply a password, access token or service key in a prompt.
+
+## REST API
+
+Base URL `https://invoiceflow-28ev.onrender.com`. Private routes accept `Authorization: Bearer <Supabase access token>`. For POST and PUT invoice bodies use the shared `data` object directly, without the MCP wrapper. JSON validation errors normally return 422, authentication failures 401, missing owned resources 404 and create/update service errors 400.
+
+| Method | Path | Access and result |
+|---|---|---|
+| GET | `/health` | Public. Service state, database configuration and API key check |
+| GET | `/api/dashboard` | Owner. `total_invoiced`, `total_paid`, `outstanding`, `total_invoices`, `recent` |
+| GET | `/api/invoices?status=Draft` | Owner. Array of summaries, status optional |
+| POST | `/api/invoices` | Owner. Create draft and return details |
+| GET, PUT, DELETE | `/api/invoices/{invoice_id}` | Owner. Read, replace or delete. DELETE returns 204 |
+| POST | `/api/invoices/{invoice_id}/duplicate` | Owner. Copy as new numbered draft |
+| POST | `/api/invoices/{invoice_id}/publish` | Owner. Returns `invoice` and `public_url` |
+| POST | `/api/invoices/{invoice_id}/paid` | Owner. Updated row |
+| GET | `/api/invoices/{invoice_id}/pdf` | Owner. PDF attachment |
+| GET | `/api/public/invoices/{token}` | Public. Published invoice and lines |
+| GET | `/api/public/invoices/{token}/pdf` | Public. Inline PDF |
+| POST | `/oauth/authorize/complete?state=…` | Supabase session. Returns `redirect_uri` |
+| GET | `/.well-known/oauth-authorization-server/mcp`, `/.well-known/oauth-protected-resource/mcp` | Public OAuth discovery. Additional aliases in [main.py](backend/main.py) |
+| POST, GET, POST, POST | `/mcp/register`, `/mcp/authorize`, `/mcp/token`, `/mcp/revoke` respectively | OAuth client registration, user authorization, exchange or refresh, and revocation |
+
+## Local installation
+
+Use Python 3.12, Node 22–24 and npm 10 or later. Commands below use PowerShell from the repository root. Keep private values in local files or hosting dashboards.
+
+```powershell
+git clone https://github.com/BorraPoojitha/invoiceflow.git
+cd invoiceflow
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm ci --include=dev
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+```
+
+Copy examples only on first setup. On Unix use `python3.12 -m venv .venv`, `.venv/bin/python` and `cp`. Use a separate test project to avoid writing production invoices.
+
+### Supabase configuration
+
+1. Create a Supabase project and run [migration.sql](supabase/migration.sql) in its SQL editor. Review the public SELECT policies below before uploading sensitive data.
+2. Enable email/password login. Set the site URL and permitted redirects for your frontend, including `http://localhost:5173` during development. Choose whether email confirmation is required.
+3. Copy the project URL, browser-safe anon key and server-only service role key to their respective files. For direct MCP JWT validation the verifier expects ES256 signing and the configured issuer and audience.
+4. Register a test user after applying the migration. If confirmation is enabled, follow the email link and sign in again. The app does not implement a separate verification screen.
+
+### Environment variables
+
+See [backend example](backend/.env.example) and [frontend example](frontend/.env.example). Replace angle-bracket placeholders. Use origins without a trailing slash.
+
+| Location | Variables | Example or meaning |
+|---|---|---|
+| Backend | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | `https://<project>.supabase.co`, `<anon-key>`, `<server-only-key>` |
+| Backend | `FRONTEND_URL`, `PUBLIC_APP_URL` | Allowed comma-separated origins and canonical frontend respectively. Both can use `http://localhost:5173` |
+| Backend | `MCP_PUBLIC_URL` | `http://localhost:8000/mcp` locally, public HTTPS endpoint remotely |
+| Backend | `MCP_JWKS_URI`, `MCP_JWT_ISSUER`, `MCP_JWT_AUDIENCE` | Project URL plus `/auth/v1/.well-known/jwks.json`, project URL plus `/auth/v1`, and `authenticated` |
+| Backend | `ENVIRONMENT`, `PORT` | Set `production` remotely. Docker reads the hosting platform port or defaults to 8000 |
+| Backend | `MCP_AUTH_TOKEN`, `DEV_USER_ID` | Optional local static credential and corresponding test UUID. Leave both unset remotely. Always configure JWKS for hosted OAuth |
+| Browser | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL` | Same project and anon key, plus `http://localhost:8000`. All Vite variables are public |
+
+Start the API from `backend` so the default dotenv search finds its file. In a second terminal run Vite from the repository root.
+
 ```powershell
 cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-# Edit .env with Supabase values
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+..\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
 ```
 
-Windows PowerShell:
 ```powershell
-cd backend
-.\.venv\Scripts\python.exe -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
+npm exec -- vite --port 5173
 ```
 
-Backend health: `http://localhost:8000/health`
-MCP endpoint: `http://localhost:8000/mcp`
-
-### 3. Frontend
-```powershell
-cd frontend
-npm install
-Copy-Item .env.example .env
-npm run dev
-```
-Open `http://localhost:5173`.
-
-### Demo invoice prompt
-“Create an invoice in InvoiceFlow for ABC Technologies for website development services. Add UI design for ₹10,000, frontend development for ₹20,000, and deployment for ₹5,000. Apply 18% GST, set the due date to 15 days from today, and add a thank-you note. Save it as a draft.”
-
-## MCP authentication
-For local development, set `MCP_AUTH_TOKEN` and send `Authorization: Bearer <token>`. For production, configure `MCP_JWKS_URI`, `MCP_JWT_ISSUER`, and `MCP_JWT_AUDIENCE`. The server accepts either a valid Supabase JWT or the configured MCP static bearer token. Ownership remains scoped by the JWT `sub` claim or the configured development user for the static token.
-
-For Claude custom connectors: open Claude Settings → Connectors, add a custom remote connector, and enter `https://invoiceflow-28ev.onrender.com/mcp`. If Claude's connector UI requests OAuth, the deployed server must be given an OAuth/DCR auth provider before direct Claude login can complete. Until that OAuth provider is configured, Claude Code or MCP Inspector can verify the server using an explicit bearer token and the reviewer JWT.
-
-## Tests
-```powershell
-python -m pytest tests -q
-```
+Open `http://localhost:5173` and check `http://localhost:8000/health`. A remote Claude connector needs a reachable HTTPS deployment.
 
 ## Deployment
 
-### Supabase
-1. Create project and run migration.
-2. Enable email/password provider.
-3. Create a reviewer account or use sign-up.
+1. **Render** — connect the repository using [render.yaml](render.yaml) or a Docker web service with root context and [Dockerfile](Dockerfile). Supply backend settings, including `ENVIRONMENT=production` separately. Set `MCP_PUBLIC_URL` to the final API origin plus `/mcp`. The container starts `uvicorn backend.main:app`. Check `/health` and both database flags.
+2. **Vercel** — import the repository root. [vercel.json](vercel.json) runs `npm ci --include=dev` and `vite build`, serves `dist` and rewrites SPA routes. Set the three browser variables with the Render origin as `VITE_API_URL`. Redeploy after browser variable changes.
+3. **Cross-check** — set Render's `FRONTEND_URL` and `PUBLIC_APP_URL` to the Vercel origin. Update Supabase redirects. Check login, a private invoice, PDF and discovery metadata. Keep one backend process while grants are in memory.
 
-### Render backend
-1. Create a Web Service from the repository.
-2. Set build command `pip install -r backend/requirements.txt`.
-3. Set start command `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
-4. Add the environment variables from `backend/.env.example`.
-5. Verify `/health`.
+## Claude connector setup
 
-### Vercel frontend
-1. Import `frontend` as the project root.
-2. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL`.
-3. Deploy. `vercel.json` provides SPA rewrites.
+1. Sign up, complete any required email confirmation and test sign-in. Open **Connect Claude** to copy the endpoint.
+2. In Claude settings find Connectors or Integrations, add a custom remote connector named InvoiceFlow and paste `https://invoiceflow-28ev.onrender.com/mcp`.
+3. Connect, authenticate on the InvoiceFlow authorization screen and return to Claude. If a previous session redirects to the dashboard, sign out of InvoiceFlow and restart the connector flow.
+4. Enable the connector in a conversation, check the six names above and ask “List my Draft invoices.” Approve intended actions only. Follow the [reviewer walkthrough](REVIEWER_GUIDE.md) for a complete run.
 
-### Connect Claude
-1. In Claude Settings → Integrations/Connectors, add a custom remote MCP connector.
-2. Enter `https://[render-service]/mcp`.
-3. Complete OAuth or bearer authentication.
-4. Verify the six InvoiceFlow tools appear.
-5. Run the demo prompt and open the resulting invoice in the dashboard.
+## Testing and verification
 
-Do not commit `.env` files or service-role keys.
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests -q
+npm run build
+npm --prefix frontend ci --include=dev
+npm --prefix frontend run build
+```
+
+The root build matches Vercel. The separate frontend build also runs TypeScript. The [test matrix](PROJECT_REPORT.md#verification-record) separates automated checks, prior integration runs and outstanding evidence. Optional live scripts are outside pytest. Review their destinations before use as they can create users and invoices. The optional `scripts/test_oauth_full.py` and `scripts/verify_production.py` read `INVOICEFLOW_TEST_EMAIL` and `INVOICEFLOW_TEST_PASSWORD` from the process environment. Supply disposable values privately. These scripts use the live Render service and the Supabase project in `backend/.env`. Other legacy scripts contain machine-specific paths. None are required for local pytest.
+
+## Screenshots
+
+See the [capture checklist](docs/screenshots/README.md) for filenames, captions and redaction guidance. No screenshots are included yet.
+
+## Security and data privacy
+
+- Do not commit credentials, share OAuth responses or send sensitive billing details to Claude without permission. Use synthetic data for demonstrations. Rotate previously committed test passwords and invalidate old sessions before review.
+- **Public data risk.** The HTTP API checks the sharing token, but the SQL migration grants anonymous reads of all non-Draft invoices with a public token and their lines without proving possession of the token. Public JSON includes invoice fields and client contact information. Restrict direct database access and review exposed fields before processing confidential records.
+- The static MCP credential is accepted when configured. Keep it unset in production. The CORS configuration also permits Vercel subdomains. Restrict origins and add per-tool write checks before broader rollout.
+
+## Known limitations and next steps
+
+Web amounts use ₹ even for other currencies and dashboard totals combine currencies without conversion. PDFs use the selected currency. The editor uses default payment instructions. The PDF is a single-page layout. Copying a public link republishes and changes the URL and status. Number allocation and multi-request writes can race or partially complete. There is no automatic overdue job, live push, subscription enforcement or payment reconciliation.
+
+Priorities are stricter publication policies, persistent OAuth storage, transactional numbering and line updates, currency-aware reporting, multi-page PDFs and reminders. See [business assumptions and roadmap](ASSIGNMENT.md) for proposed plans and customer acquisition.
+
+## Conclusion
+
+A reviewer can trace one invoice from a conversation or manual entry to a stored draft, a published PDF and a recorded payment. The remaining end-to-end milestone is evidence from the Claude application itself.

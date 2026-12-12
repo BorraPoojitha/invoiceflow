@@ -57,19 +57,11 @@ Free is a 5-invoice-per-month acquisition tier. Pro at ₹499/month is the targe
 
 Backend health, database persistence, public sharing, PDF, and payment workflows have been verified over HTTPS. Direct Claude UI creation requires the manual connector test described in the README.
 
-## Reviewer login instructions
-Live reviewer account:
-- Email: `invoiceflow-assignment-ca1134b9418e4cc3adbd281381ec5587@example.com`
-- Password: `InvoiceFlow-Reviewer-2026!`
+## Reviewer access and validation
 
-Open the live website, select Sign In, and enter these credentials. The account is stored in Supabase Auth and can create, edit, publish, delete, and track invoices.
+Follow the [reviewer guide](REVIEWER_GUIDE.md). Use self-registration or a fresh invitation delivered privately. Retire previous shared credentials before review.
 
-## Verified deployment status
-- Frontend: `https://invoiceflow-two-zeta.vercel.app` — verified HTTP 200.
-- Backend: `https://invoiceflow-28ev.onrender.com` — health and docs verified over HTTPS.
-- MCP: `https://invoiceflow-28ev.onrender.com/mcp` — HTTPS transport and all six tools verified.
-- Database: live invoice create, update, publish, public PDF, paid status, and cross-user ownership isolation verified.
-- Direct Claude application invoice creation: manual custom-connector step remains; it must be completed and visually verified in the Claude UI before being claimed in the final submission.
+The [verification record](PROJECT_REPORT.md#verification-record) separates automated results from prior live checks. A recorded invoice creation in the Claude UI is still required.
 
 ## Original requirements gap review
 Implemented: landing page, Supabase authentication, dashboard, invoice CRUD, deterministic totals, publish/public links, public PDF, paid status, MCP tools, RLS, migrations, deployment configs, tests, and live HTTPS hosting.

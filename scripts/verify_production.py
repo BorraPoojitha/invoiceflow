@@ -1,10 +1,11 @@
+import os
 import asyncio
 import pathlib
 import httpx
 from fastmcp import Client
 from fastmcp.client.auth import BearerAuth
 
-ROOT = pathlib.Path(r"C:\Users\borra\OneDrive\Desktop\Volopay")
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 vals = {}
 for line in (ROOT / "backend" / ".env").read_text().splitlines():
     if "=" in line:
@@ -13,8 +14,8 @@ for line in (ROOT / "backend" / ".env").read_text().splitlines():
 
 async def main():
     async with httpx.AsyncClient(timeout=30) as http:
-        email = "invoiceflow-final-test@example.com"
-        password = "InvoiceFlow-Final-Test-2026!"
+        email = os.environ["INVOICEFLOW_TEST_EMAIL"]
+        password = os.environ["INVOICEFLOW_TEST_PASSWORD"]
         login = await http.post(
             f"{vals['SUPABASE_URL']}/auth/v1/token?grant_type=password",
             headers={"apikey": vals["SUPABASE_ANON_KEY"]},

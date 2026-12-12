@@ -13,7 +13,7 @@ async def main():
             "client_name": "Claude test",
             "scope": "read write",
         })
-        print("Registration:", registration.status_code, registration.text)
+        print("Registration:", registration.status_code)
         registered = registration.json()
         authorize = await client.get("http://localhost:8000/mcp/authorize", params={
             "response_type": "code",
@@ -24,6 +24,6 @@ async def main():
             "code_challenge_method": "S256",
             "scope": "read write",
         }, follow_redirects=False)
-        print("Authorize:", authorize.status_code, authorize.headers.get("location"))
+        print("Authorize:", authorize.status_code)
 
 asyncio.run(main())

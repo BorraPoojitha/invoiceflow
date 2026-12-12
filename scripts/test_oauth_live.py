@@ -11,7 +11,7 @@ async def main():
             "client_name": "Claude",
             "scope": "read write",
         })
-        print("DCR:", registration.status_code, registration.text)
+        print("DCR:", registration.status_code)
         if registration.status_code == 201:
             registered = registration.json()
             authorize = await client.get("https://invoiceflow-28ev.onrender.com/mcp/authorize", params={
@@ -23,6 +23,6 @@ async def main():
                 "code_challenge_method": "S256",
                 "scope": "read write",
             }, follow_redirects=False)
-            print("Authorize:", authorize.status_code, authorize.headers.get("location"))
+            print("Authorize:", authorize.status_code)
 
 asyncio.run(main())

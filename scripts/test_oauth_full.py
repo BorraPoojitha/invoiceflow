@@ -1,3 +1,4 @@
+import os
 import asyncio
 import base64
 import hashlib
@@ -7,7 +8,7 @@ import httpx
 from fastmcp import Client
 from fastmcp.client.auth import BearerAuth
 
-ROOT = pathlib.Path(r"C:\Users\borra\OneDrive\Desktop\Volopay")
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 vals = {}
 for line in (ROOT / "backend" / ".env").read_text().splitlines():
     if "=" in line:
@@ -41,8 +42,8 @@ async def main():
         location = authorize.headers["location"]
         state = location.split("oauth_state=", 1)[1]
 
-        email = "invoiceflow-oauth-final@example.com"
-        password = "InvoiceFlow-OAuth-Final-2026!"
+        email = os.environ["INVOICEFLOW_TEST_EMAIL"]
+        password = os.environ["INVOICEFLOW_TEST_PASSWORD"]
         login = await http.post(
             f"{vals['SUPABASE_URL']}/auth/v1/token?grant_type=password",
             headers={"apikey": vals["SUPABASE_ANON_KEY"]},
@@ -79,7 +80,7 @@ async def main():
             "client_id": registered["client_id"],
             "code_verifier": verifier,
         })
-        print("OAuth token:", token_response.status_code, token_response.text)
+        print("OAuth token:", token_response.status_code)
         token_response.raise_for_status()
         mcp_token = token_response.json()["access_token"]
 
