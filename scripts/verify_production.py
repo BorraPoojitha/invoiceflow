@@ -4,7 +4,7 @@ import httpx
 from fastmcp import Client
 from fastmcp.client.auth import BearerAuth
 
-ROOT = pathlib.Path(r"C:\Users\borra\OneDrive\Desktop\Voloplay")
+ROOT = pathlib.Path(r"C:\Users\borra\OneDrive\Desktop\Volopay")
 vals = {}
 for line in (ROOT / "backend" / ".env").read_text().splitlines():
     if "=" in line:

@@ -4,7 +4,7 @@ from fastmcp import Client
 from fastmcp.client.auth import BearerAuth
 
 values = {}
-for line in pathlib.Path(r"C:\Users\borra\OneDrive\Desktop\Voloplay\.invoiceflow-production.env").read_text().splitlines():
+for line in pathlib.Path(r"C:\Users\borra\OneDrive\Desktop\Volopay\.invoiceflow-production.env").read_text().splitlines():
     if "=" in line:
         key, value = line.split("=", 1)
         values[key] = value
