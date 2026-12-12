@@ -3,6 +3,69 @@ const supabaseUrl=import.meta.env.VITE_SUPABASE_URL;const supabaseAnon=import.me
 async function api(path:string,options:RequestInit={}){const {data:{session}}=await supabase!.auth.getSession();const r=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(session?.access_token?{Authorization:`Bearer ${session.access_token}`}:{})}});if(!r.ok){const e=await r.json().catch(()=>({detail:'Request failed'}));throw new Error(e.detail||'Request failed')}if(r.status===204)return null;return r.json()}
 function Logo({light=false}:{light?:boolean}){return <div className="flex items-center gap-2.5 text-[17px] font-bold"><div className={`grid h-8 w-8 place-items-center rounded-lg ${light?'bg-white text-slate-950':'bg-indigo-600 text-white'}`}><ReceiptText size={18}/></div><span className={light?'text-white':'text-slate-950'}>InvoiceFlow</span></div>}
 function Landing(){return <div className="min-h-screen bg-white"><nav className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5"><Logo/><div className="hidden gap-7 text-sm text-slate-600 md:flex"><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><Link className="text-slate-900" to="/login">Sign in</Link><Link className="rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white" to="/login?mode=signup">Get Started</Link></div></nav><main><section className="mx-auto max-w-6xl px-5 pb-20 pt-16 text-center"><div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700"><Sparkles size={13}/>Claude MCP · No extra AI fee</div><h1 className="text-5xl font-bold leading-tight tracking-tight text-slate-950 md:text-7xl">Turn conversations<br/><span className="text-indigo-600">into invoices.</span></h1><p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">Describe an invoice in Claude. InvoiceFlow validates, stores, and prepares it for sharing—then keeps payments organized.</p><div className="mt-9 flex justify-center gap-3"><Link className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white" to="/login?mode=signup">Get Started Free <ArrowRight className="inline" size={16}/></Link><a className="rounded-lg border px-6 py-3 font-semibold" href="#how">See how it works</a></div><div className="mx-auto mt-14 max-w-4xl rounded-2xl border bg-slate-50 p-3 text-left shadow-2xl"><div className="grid gap-5 rounded-xl bg-white p-6 md:grid-cols-2"><div className="rounded-xl bg-slate-950 p-5 text-sm leading-7 text-slate-200">Create an invoice for ABC Technologies... UI design ₹10,000, frontend ₹20,000, deployment ₹5,000. Apply 18% GST.</div><div className="rounded-xl border p-5"><div className="flex justify-between"><b>INV-1001</b><span className="rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-700">Draft</span></div><div className="mt-6 space-y-2 text-sm"><div className="flex justify-between"><span>Subtotal</span><b>₹35,000</b></div><div className="flex justify-between"><span>GST</span><b>₹6,300</b></div><div className="flex justify-between border-t pt-3 text-base"><span>Total</span><b>₹41,300</b></div></div></div></div></div></section><section id="how" className="border-y bg-slate-50 px-5 py-20"><div className="mx-auto max-w-6xl"><h2 className="text-center text-3xl font-bold">From prompt to paid in three steps</h2><div className="mt-10 grid gap-5 md:grid-cols-3">{[['1','Describe','Tell Claude what to invoice in natural language.'],['2','Review','Edit every detail in the professional invoice editor.'],['3','Publish','Share a secure link and track payment manually.']].map(x=><div className="rounded-xl border bg-white p-6" key={x[0]}><div className="grid h-9 w-9 place-items-center rounded-full bg-indigo-50 font-bold text-indigo-600">{x[0]}</div><h3 className="mt-5 text-lg font-bold">{x[1]}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{x[2]}</p></div>)}</div></div></section><section id="features" className="mx-auto max-w-6xl px-5 py-20"><h2 className="text-3xl font-bold">Everything after the conversation</h2><div className="mt-8 grid gap-4 md:grid-cols-3">{['Deterministic calculations','Secure public links','PDF downloads','Search and filters','Real MCP tools','Supabase row-level security'].map(t=><div className="flex items-center gap-3 rounded-xl border p-5" key={t}><Check className="text-indigo-600" size={18}/><b className="text-sm">{t}</b></div>)}</div></section><section id="pricing" className="bg-slate-950 px-5 py-20 text-white"><h2 className="text-center text-3xl font-bold">Simple pricing. No AI inference bill.</h2><div className="mx-auto mt-10 grid max-w-5xl gap-5 md:grid-cols-3">{[{n:'Free',p:'₹0',f:['5 invoices/month','PDF downloads','Public links']},{n:'Pro',p:'₹499',f:['Unlimited invoices','PDF downloads','Public links','Claude MCP']},{n:'Business',p:'₹1,499',f:['Everything in Pro','Teams — future','Custom branding — future','Advanced reporting — future']}].map(x=><div className="rounded-2xl border border-white/10 bg-white/5 p-6" key={x.n}><b>{x.n}</b><p className="mt-5 text-4xl font-bold">{x.p}<span className="text-sm font-normal text-slate-400">/month</span></p><ul className="mt-6 space-y-3">{x.f.map(f=><li className="text-sm text-slate-300" key={f}>✓ {f}</li>)}</ul><Link className="mt-7 block rounded-lg bg-white px-4 py-2.5 text-center font-bold text-slate-950" to="/login?mode=signup">Get started</Link></div>)}</div></section></main></div>}
+function PasswordRecovery({verified = false, address = ''}: {verified?: boolean, address?: string}) {
+  const [email, setEmail] = useState(address)
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (busy || !supabase) return
+    if (verified && password !== repeat) return setError('Passwords do not match.')
+    setBusy(true)
+    setError('')
+    try {
+      if (!verified) {
+        const result = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin + '/login'
+        })
+        if (result.error) throw result.error
+        setSent(true)
+        return
+      }
+      const result = await supabase.auth.updateUser({password})
+      if (result.error) throw result.error
+      setPassword('')
+      setRepeat('')
+      const logout = await supabase.auth.signOut()
+      if (logout.error) {
+        setError('Your password changed. Please sign out before signing in again.')
+        return
+      }
+      window.location.replace('/login?updated=1')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div className="grid min-h-screen place-items-center bg-slate-50 p-5">
+    <form onSubmit={submit} className="w-full max-w-md rounded-2xl border bg-white p-7">
+      <Logo/>
+      <h1 className="mt-8 text-2xl font-bold">{verified ? 'Choose a new password' : sent ? 'Check your email' : 'Reset your password'}</h1>
+      {sent ? <p role="status" className="mt-4 text-sm text-slate-600">If an account exists, follow the reset link in your inbox. Check your spam folder too.</p> : verified ? <>
+        <label className="mt-6 block text-sm font-semibold">New password
+          <input className="mt-2 w-full rounded-lg border px-3 py-2.5" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} minLength={6} required/>
+        </label>
+        <label className="mt-4 block text-sm font-semibold">Confirm password
+          <input className="mt-2 w-full rounded-lg border px-3 py-2.5" type="password" autoComplete="new-password" value={repeat} onChange={e=>setRepeat(e.target.value)} minLength={6} required/>
+        </label>
+      </> : <label className="mt-6 block text-sm font-semibold">Email
+        <input className="mt-2 w-full rounded-lg border px-3 py-2.5" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/>
+      </label>}
+      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+      {!sent && <button disabled={busy} className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white">
+        {busy ? 'Please wait...' : verified ? 'Update password' : 'Send reset link'}
+      </button>}
+      {!verified && <Link to="/login" className="mt-4 block text-center text-sm text-slate-600">Back to sign in</Link>}
+    </form>
+  </div>
+}
+
 function Login() {
   const nav = useNavigate()
   const [params] = useSearchParams()
@@ -12,7 +75,7 @@ function Login() {
   const [password, setPassword] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(params.get('updated') === '1' ? 'Sign in with your new password.' : '')
   const emailRedirectTo = window.location.origin + '/login'
 
   async function completeOAuth(session: Session) {
@@ -51,7 +114,7 @@ function Login() {
     if (error.code === 'email_address_not_authorized') {
       setMessage('The email service cannot send to this address. Please contact the site administrator.')
     } else if (error.code === 'invalid_credentials') {
-      setMessage('Invalid login credentials. Check your email and password, or create an account if you are new.')
+      setMessage('Invalid login credentials. Check your email and password, or use Forgot password to reset it.')
     } else {
       setMessage(error.message)
     }
@@ -91,6 +154,7 @@ function Login() {
     }
   }
 
+  if (!oauthState && params.get('mode') === 'forgot') return <PasswordRecovery address={email}/>
   const title = pendingEmail ? 'Check your email' : oauthState ? 'Authorize InvoiceFlow' : signup ? 'Create your account' : 'Welcome back'
   const action = pendingEmail ? 'Resend confirmation' : oauthState ? 'Authorize' : signup ? 'Create account' : 'Sign in'
   return <div className="grid min-h-screen place-items-center bg-slate-50 p-5">
@@ -110,6 +174,7 @@ function Login() {
       </>}
       {message && <p role="status" className="mt-4 text-sm text-slate-700">{message}</p>}
       <button disabled={busy} className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white">{busy ? 'Please wait...' : action}</button>
+      {!signup && !oauthState && !pendingEmail && <Link to="/login?mode=forgot" onClick={()=>setPassword('')} className="mt-4 block text-center text-sm text-indigo-600">Forgot password?</Link>}
       {(!oauthState || pendingEmail) && <button type="button" disabled={busy} className="mt-4 w-full text-sm text-slate-600"
         onClick={()=>oauthState ? setPendingEmail('') : changeMode(!signup && !pendingEmail)}>
         {pendingEmail ? 'Back to sign in' : signup ? 'Sign in instead' : 'Create an account'}
@@ -138,4 +203,20 @@ function LoginRoute({session}:{session:Session|null}) {
 }
 
 function Protected({session,children}:{session:Session|null,children:React.ReactNode}){return session?<Shell>{children}</Shell>:<Navigate to="/login"/>}
-export default function App(){const[session,setSession]=useState<Session|null>(null);useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(r=>setSession(r.data.session));const{data}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>data.subscription.unsubscribe()},[]);return <Routes><Route path="/" element={<Landing/>}/><Route path="/login" element={<LoginRoute session={session}/>}/><Route path="/i/:token" element={<Public/>}/><Route path="/dashboard" element={<Protected session={session}><Dashboard/></Protected>}/><Route path="/invoices" element={<Protected session={session}><Invoices/></Protected>}/><Route path="/invoices/:id" element={<Protected session={session}><Editor/></Protected>}/><Route path="/connect" element={<Protected session={session}><Connect/></Protected>}/></Routes>}
+export default function App() {
+  const [session,setSession] = useState<Session|null>(null)
+  const [recovering,setRecovering] = useState(false)
+  const [ready,setReady] = useState(!supabase)
+  useEffect(() => {
+    if (!supabase) return
+    const {data} = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'PASSWORD_RECOVERY' && next) setRecovering(true)
+      if (!next) setRecovering(false)
+      setSession(next)
+      setReady(true)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  if (!ready) return null
+  if (recovering && session) return <PasswordRecovery verified/>
+  return <Routes><Route path="/" element={<Landing/>}/><Route path="/login" element={<LoginRoute session={session}/>}/><Route path="/i/:token" element={<Public/>}/><Route path="/dashboard" element={<Protected session={session}><Dashboard/></Protected>}/><Route path="/invoices" element={<Protected session={session}><Invoices/></Protected>}/><Route path="/invoices/:id" element={<Protected session={session}><Editor/></Protected>}/><Route path="/connect" element={<Protected session={session}><Connect/></Protected>}/></Routes>}

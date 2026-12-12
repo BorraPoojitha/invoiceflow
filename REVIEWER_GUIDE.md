@@ -43,6 +43,7 @@ Optional second run in a separate test account — “Create a USD draft for Sam
 
 | Observation | Action |
 |---|---|
+| Password rejected for an existing account | Choose **Forgot password?**, request a reset link, open the newest email, enter the new password twice and sign in again. Update any saved browser password. |
 | Login returns to sign-in | Check the confirmation email and spam folder, then sign in again. Request a new invitation if needed. |
 | MCP URL returns 401 in a browser | Expected without authentication. Use the connector and complete OAuth. |
 | Authorization state expired or tools stopped working after deployment | Disconnect, start a new authorization and reconnect. Grants live in memory. |
