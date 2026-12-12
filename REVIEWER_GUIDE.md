@@ -5,7 +5,7 @@ Allow 10–15 minutes after account setup. Use fictional billing details. Public
 ## Access and account setup
 
 1. Open the [live website](https://invoiceflow-two-zeta.vercel.app) and [health check](https://invoiceflow-28ev.onrender.com/health). Expect `healthy` and both database flags true. Allow time for the service to start.
-2. Choose **Sign in**, then **Create an account**. Use an email address you control and a unique password meeting the Supabase project policy. The submit button still says **Sign in** in registration mode. After selecting **Create an account**, verify the toggle reads **Sign in instead**, then submit. If confirmation is required, open the verification email, follow the link and sign in. Registration may return to login until confirmation completes.
+2. Choose **Get Started Free** or **Sign in** followed by **Create an account**. Enter an email address you control and a unique password, then select **Create account**. On **Check your email**, open the latest confirmation link. If necessary, use **Resend confirmation** and check spam. Return to **Sign in** with the same password. Registering again does not reset an existing password.
 3. For a provided reviewer account, request a fresh invitation or time-limited password-manager share directly from the maintainer. Confirm that previous passwords and sessions have been revoked. No existing reviewer login was verified during this audit.
 4. Check the signed-in dashboard. Record the starting invoice count. Use the sidebar for navigation if a direct route redirects at startup.
 

@@ -182,7 +182,7 @@ Copy examples only on first setup. On Unix use `python3.12 -m venv .venv`, `.ven
 1. Create a Supabase project and run [migration.sql](supabase/migration.sql) in its SQL editor. For an existing deployment of the original schema, run [secure_published_invoices.sql](supabase/secure_published_invoices.sql) in the SQL editor instead. It updates permissions in one transaction and preserves invoices and sharing tokens. Run the [read-only check](supabase/verify_invoice_access.sql) afterward.
 2. Enable email/password login. Set the site URL and permitted redirects for your frontend, including `http://localhost:5173` during development. Choose whether email confirmation is required.
 3. Copy the project URL, browser-safe anon key and server-only service role key to their respective files. For direct MCP JWT validation the verifier expects ES256 signing and the configured issuer and audience.
-4. Register a test user after applying the migration. If confirmation is enabled, follow the email link and sign in again. The app does not implement a separate verification screen.
+4. Register a test user after applying the migration. If confirmation is enabled, follow the email link and sign in again. The confirmation screen offers resend and return to sign in. Allow the exact frontend /login URL in Auth redirect settings. For delivery to addresses outside your Supabase team, configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) with a verified sender.
 
 ### Environment variables
 
