@@ -1,16 +1,16 @@
 import os
 import secrets
 import time
-import base64
+from uuid import UUID
 from pathlib import Path
 from dotenv import load_dotenv
 from fastmcp import FastMCP, Context
 from fastmcp.server.auth import TokenVerifier
-from fastmcp.server.auth.auth import OAuthProvider, ClientRegistrationOptions, RevocationOptions
-from mcp.server.auth.provider import AccessToken, AuthorizationCode, AuthorizationParams, AuthorizeError, RefreshToken, TokenError, construct_redirect_uri
+from fastmcp.server.auth.auth import AccessToken, OAuthProvider, ClientRegistrationOptions, RevocationOptions
+from mcp.server.auth.provider import AuthorizationCode, AuthorizationParams, AuthorizeError, RefreshToken, TokenError, construct_redirect_uri
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
-from mcp.server.auth.middleware.auth_context import get_access_token
-from fastmcp.server.auth.providers.jwt import JWTVerifier, StaticTokenVerifier
+from fastmcp.server.dependencies import get_access_token
+from fastmcp.server.auth.providers.jwt import JWTVerifier
 
 load_dotenv(Path(__file__).with_name('.env'))
 
@@ -38,6 +38,10 @@ class InvoiceFlowTokenVerifier(TokenVerifier):
             return await self.jwt_verifier.verify_token(token)
         return None
 
+class UserRefreshToken(RefreshToken):
+    user_id: str
+
+
 class InvoiceFlowOAuthProvider(OAuthProvider):
     def __init__(self, base_url: str, static_token: str | None, jwks_uri: str | None, issuer: str | None, audience: str):
         super().__init__(
@@ -55,7 +59,7 @@ class InvoiceFlowOAuthProvider(OAuthProvider):
         self.auth_codes: dict[str, AuthorizationCode] = {}
         self.auth_code_users: dict[str, str] = {}
         self.access_tokens: dict[str, AccessToken] = {}
-        self.refresh_tokens: dict[str, RefreshToken] = {}
+        self.refresh_tokens: dict[str, UserRefreshToken] = {}
 
     async def get_client(self, client_id: str):
         return self.clients.get(client_id)
@@ -101,7 +105,7 @@ class InvoiceFlowOAuthProvider(OAuthProvider):
             resource=params.resource,
         )
         self.auth_codes[code] = auth_code
-        self.auth_code_users[code] = user_id
+        self.auth_code_users[code] = str(UUID(user_id))
         return construct_redirect_uri(str(params.redirect_uri), code=code, state=state)
 
     async def load_authorization_code(self, client: OAuthClientInformationFull, authorization_code: str):
@@ -117,18 +121,20 @@ class InvoiceFlowOAuthProvider(OAuthProvider):
         user_id = self.auth_code_users.pop(authorization_code.code, None)
         if user_id is None:
             raise TokenError("invalid_grant", "Authorization code is missing user identity")
-        access_token = f"oauth.{base64.urlsafe_b64encode(user_id.encode('utf-8')).decode('ascii').rstrip('=')}.{secrets.token_urlsafe(48)}"
+        return self._issue_tokens(authorization_code.client_id, user_id, authorization_code.scopes)
+
+    def _issue_tokens(self, client_id: str, user_id: str, scopes: list[str]) -> OAuthToken:
+        access_token = secrets.token_urlsafe(48)
         refresh_token = secrets.token_urlsafe(48)
-        expires_at = int(time.time() + 3600)
         self.access_tokens[access_token] = AccessToken(
-            token=access_token,
-            client_id=client.client_id or "",
-            scopes=authorization_code.scopes,
-            expires_at=expires_at,
-            claims={"sub": user_id},
+            token=access_token, client_id=client_id, scopes=scopes,
+            expires_at=int(time.time()) + 3600, claims={"sub": user_id},
         )
-        self.refresh_tokens[refresh_token] = RefreshToken(token=refresh_token, client_id=client.client_id or "", scopes=authorization_code.scopes, expires_at=None)
-        return OAuthToken(access_token=access_token, token_type="Bearer", expires_in=3600, refresh_token=refresh_token, scope=" ".join(authorization_code.scopes))
+        self.refresh_tokens[refresh_token] = UserRefreshToken(
+            token=refresh_token, client_id=client_id, scopes=scopes, user_id=user_id, expires_at=None,
+        )
+        return OAuthToken(access_token=access_token, token_type="Bearer", expires_in=3600,
+                          refresh_token=refresh_token, scope=" ".join(scopes))
 
     async def load_refresh_token(self, client: OAuthClientInformationFull, refresh_token: str):
         token = self.refresh_tokens.get(refresh_token)
@@ -137,23 +143,20 @@ class InvoiceFlowOAuthProvider(OAuthProvider):
         return None
 
     async def exchange_refresh_token(self, client: OAuthClientInformationFull, refresh_token: RefreshToken, scopes: list[str]) -> OAuthToken:
-        if not set(scopes).issubset(set(refresh_token.scopes)):
+        grant = await self.load_refresh_token(client, refresh_token.token)
+        if grant is None:
+            raise TokenError("invalid_grant", "Invalid or already used refresh token")
+        if not set(scopes).issubset(grant.scopes):
             raise TokenError("invalid_scope", "Requested scopes exceed the authorized scopes")
-        self.refresh_tokens.pop(refresh_token.token, None)
-        access_token = secrets.token_urlsafe(48)
-        new_refresh_token = secrets.token_urlsafe(48)
-        expires_at = int(time.time() + 3600)
-        user_id = next((token.claims.get("sub") for token in self.access_tokens.values() if token.client_id == client.client_id), DEV_USER_ID)
-        self.access_tokens[access_token] = AccessToken(token=access_token, client_id=client.client_id or "", scopes=scopes, expires_at=expires_at, claims={"sub": user_id})
-        self.refresh_tokens[new_refresh_token] = RefreshToken(token=new_refresh_token, client_id=client.client_id or "", scopes=scopes, expires_at=None)
-        return OAuthToken(access_token=access_token, token_type="Bearer", expires_in=3600, refresh_token=new_refresh_token, scope=" ".join(scopes))
+        del self.refresh_tokens[grant.token]
+        return self._issue_tokens(grant.client_id, grant.user_id, scopes)
 
     async def load_access_token(self, token: str):
         if self.static_token and token == self.static_token:
             return AccessToken(token=token, client_id=DEV_USER_ID, scopes=["read", "write"], claims={"sub": DEV_USER_ID})
         access = self.access_tokens.get(token)
         if access:
-            if access.expires_at is not None and access.expires_at < time.time():
+            if access.expires_at is not None and access.expires_at <= time.time():
                 self.access_tokens.pop(token, None)
                 return None
             return access
@@ -176,59 +179,15 @@ oauth_provider = auth if isinstance(auth, InvoiceFlowOAuthProvider) else None
 service=InvoiceService()
 
 async def get_user_id(ctx: Context) -> str:
-    try:
-        authenticated_access=get_access_token()
-        if authenticated_access:
-            subject=(authenticated_access.claims or {}).get("sub")
-            if subject:
-                return subject
-        request=ctx.get_http_request()
-        if request:
-            scope_user=getattr(request,"scope",{}).get("user")
-            scope_access=getattr(scope_user,"access_token",None)
-            scope_subject=(getattr(scope_access,"claims",None) or {}).get("sub")
-            if scope_subject:
-                return scope_subject
-        authz=request.headers.get("authorization") if request else None
-        if authz and authz.startswith("Bearer "):
-            token=authz.split(" ",1)[1]
-            if MCP_AUTH_TOKEN and token==MCP_AUTH_TOKEN:
-                return DEV_USER_ID
-            if token.startswith("oauth."):
-                import base64
-                parts=token.split(".")
-                if len(parts)>=3:
-                    encoded=parts[1]+"="*(-len(parts[1])%4)
-                    try:
-                        subject=base64.urlsafe_b64decode(encoded).decode("utf-8")
-                        if subject:
-                            return subject
-                    except Exception:
-                        pass
-            if oauth_provider:
-                oauth_access=oauth_provider.access_tokens.get(token)
-                if oauth_access:
-                    subject=(oauth_access.claims or {}).get("sub")
-                    if subject:
-                        return subject
-            parts=token.split(".")
-            if len(parts)==3:
-                import base64, json
-                payload=parts[1]+"="*(-len(parts[1])%4)
-                claims=json.loads(base64.urlsafe_b64decode(payload).decode("utf-8"))
-                subject=claims.get("sub")
-                if subject:
-                    return subject
-        access=getattr(ctx,"access_token",None)
-        subject=getattr(access,"subject",None) or getattr(access,"sub",None)
-        if subject:
-            return subject
-        claims=getattr(access,"claims",None)
-        if isinstance(claims,dict) and claims.get("sub"):
-            return claims["sub"]
-    except Exception:
-        pass
-    raise PermissionError(f"Authenticated user identity was unavailable (oauth_provider={oauth_provider is not None}, static_token_configured={bool(MCP_AUTH_TOKEN)}, jwks_configured={bool(JWKS)})")
+    access = get_access_token()
+    subject = access.claims.get("sub") if access else None
+    if isinstance(subject, str):
+        try:
+            return str(UUID(subject))
+        except ValueError:
+            pass
+    raise PermissionError("Authenticated user identity was unavailable")
+
 
 @mcp.tool
 async def create_invoice(ctx: Context, data: InvoiceIn) -> dict:
