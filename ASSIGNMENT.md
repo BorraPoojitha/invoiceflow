@@ -55,13 +55,13 @@ Free is a 5-invoice-per-month acquisition tier. Pro at ₹499/month is the targe
 ## MCP URL
 `MCP_URL=https://invoiceflow-28ev.onrender.com/mcp`
 
-Backend health, database persistence, public sharing, PDF, and payment workflows have been verified over HTTPS. Direct Claude UI creation requires the manual connector test described in the README.
+Backend health, database persistence, public sharing, PDF, and payment workflows have been verified over HTTPS. The [Claude creation result](docs/screenshots/08-claude-draft.png) matches the [saved editor](docs/screenshots/09-editor.png) and [invoice PDF](docs/screenshots/INV-1001.pdf).
 
 ## Reviewer access and validation
 
 Follow the [reviewer guide](REVIEWER_GUIDE.md). Use self-registration or a fresh invitation delivered privately. Previously shared reviewer credentials have been retired.
 
-The [verification record](PROJECT_REPORT.md#verification-record) separates automated results from prior live checks. A recorded invoice creation in the Claude UI is still required.
+The [verification record](PROJECT_REPORT.md#verification-record) separates automated results from prior live checks. The [screenshot gallery](docs/screenshots/README.md) documents the workflow. See the [video script](DEMO_SCRIPT.md) for the presentation.
 
 ## Original requirements gap review
 Implemented: landing page, Supabase authentication, dashboard, invoice CRUD, deterministic totals, publish/public links, public PDF, paid status, MCP tools, RLS, migrations, deployment configs, tests, and live HTTPS hosting.

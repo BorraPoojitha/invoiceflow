@@ -2,6 +2,10 @@
 
 **Before recording** use a confirmed test account, a clean browser profile and fictional invoices. Open the website, Claude settings and a private browsing window. Check [health](https://invoiceflow-28ev.onrender.com/health). Hide password entry, autofill, OAuth state, public tokens and personal account details. Cut waiting time while preserving the actual order of events. Use a real Claude run for every displayed result.
 
+[Visual references](docs/screenshots/README.md) · [Claude result](docs/screenshots/08-claude-draft.png) · [Sample PDF](docs/screenshots/INV-1001.pdf)
+
+The supplied draft shows the amount before the discount. Use the actual invoice number generated during recording.
+
 ## 0:00–0:25 · Introduction
 
 **Screen** Show the landing page and example invoice.

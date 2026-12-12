@@ -60,7 +60,7 @@ backend/pdf.py, fonts/      PDF layout, Unicode fonts and license
 supabase/migration.sql      Tables, grants, trigger and policies
 tests/                      Automated service, PDF and OAuth tests
 scripts/                    Optional integration utilities, some write live data
-docs/screenshots/           Capture checklist
+docs/screenshots/           Screenshot gallery and sample PDF
 Dockerfile, render.yaml     Backend deployment
 vite.config.ts, vercel.json Root build and SPA routing
 ```
@@ -237,7 +237,94 @@ The root build matches Vercel. The separate frontend build also runs TypeScript.
 
 ## Screenshots
 
-See the [capture checklist](docs/screenshots/README.md) for filenames, captions and redaction guidance. No screenshots are included yet.
+**INV-1001** follows a Claude request into the InvoiceFlow editor and PDF. **DEMO-2001** follows a separate manual entry through publication and payment.
+
+[View all 13 images](docs/screenshots/README.md) · [Download INV-1001 (PDF)](docs/screenshots/INV-1001.pdf)
+
+![Dashboard with 16 invoices](docs/screenshots/04-dashboard.png)
+
+### From a Claude prompt to a saved draft
+
+Claude created INV-1001 for ABC Technologies. The editor shows the same three items, ₹6,300 in tax and a ₹41,300 total.
+
+![Claude creates INV-1001](docs/screenshots/08-claude-draft.png)
+
+![INV-1001 in the web editor](docs/screenshots/09-editor.png)
+
+<details>
+<summary>Landing page, sign-in and confirmation email</summary>
+
+### 01 · Landing page
+
+The public site introduces invoice creation by conversation and previews the ABC Technologies example.
+
+![Landing page](docs/screenshots/01-landing.png)
+
+### 02 · Sign-in and account recovery
+
+Returning users can sign in or request a password reset. New users can register from the same page.
+
+![Sign-in and account recovery](docs/screenshots/02-sign-in.png)
+
+### 03 · Supabase confirmation email
+
+The inbox shows a delivered confirmation request. The image does not establish whether the recipient followed the link.
+
+![Supabase confirmation email](docs/screenshots/03-confirmation-email.png)
+
+</details>
+
+<details>
+<summary>Invoice list, setup instructions and connected Claude tools</summary>
+
+### 05 · Invoice list and status controls
+
+The list shows Draft, Unpaid and Paid invoices with client, amount, due date and row actions.
+
+![Invoice list and status controls](docs/screenshots/05-invoices.png)
+
+### 06 · InvoiceFlow connector instructions
+
+InvoiceFlow provides the remote MCP address, setup steps, six tool names and a sample prompt.
+
+![InvoiceFlow connector instructions](docs/screenshots/06-connect-claude.png)
+
+### 07 · Connected tools in Claude
+
+Claude reports a connected InvoiceFlow server and lists all six tools.
+
+![Connected tools in Claude](docs/screenshots/07-claude-tools.png)
+
+</details>
+
+<details>
+<summary>PDF, manual creation, public view and Paid filter</summary>
+
+### 10 · PDF of INV-1001
+
+The [original PDF](docs/screenshots/INV-1001.pdf) shows ₹35,000 subtotal, ₹6,300 tax and ₹41,300 total.
+
+![PDF of INV-1001](docs/screenshots/10-invoice-pdf.png)
+
+### 11 · Manual entry and live preview
+
+The separate Northwind Demo invoice DEMO-2001 includes a ₹25,000 workshop and ₹4,500 tax.
+
+![Manual entry and live preview](docs/screenshots/11-manual-draft.png)
+
+### 12 · Published invoice in a signed-out browser
+
+The recipient can view DEMO-2001 and download its PDF without signing in.
+
+![Published invoice in a signed-out browser](docs/screenshots/12-public-invoice.png)
+
+### 13 · Search and Paid filter
+
+Searching for DEMO-2001 with Paid selected returns the same ₹29,500 invoice.
+
+![Search and Paid filter](docs/screenshots/13-paid-filter.png)
+
+</details>
 
 ## Security and data privacy
 
@@ -253,4 +340,4 @@ Priorities are persistent OAuth storage, transactional numbering and line update
 
 ## Conclusion
 
-A reviewer can trace one invoice from a conversation or manual entry to a stored draft, a published PDF and a recorded payment. The remaining end-to-end milestone is evidence from the Claude application itself.
+A reviewer can trace one invoice from a conversation or manual entry to a stored draft, a published PDF and a recorded payment. The [gallery](docs/screenshots/README.md) shows the Claude draft alongside its saved invoice and PDF.

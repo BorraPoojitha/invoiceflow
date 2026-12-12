@@ -2,6 +2,10 @@
 
 Allow 10–15 minutes after account setup. Use fictional billing details. Public links grant anyone with the link access to that invoice. Keep them out of screenshots. Do not use real client information.
 
+[Screenshot walkthrough](docs/screenshots/README.md) · [Sample PDF](docs/screenshots/INV-1001.pdf)
+
+The supplied INV-1001 shows the initial draft before step 4. Your account will generate its own invoice number. DEMO-2001 is a separate example of publication and payment.
+
 ## Access and account setup
 
 1. Open the [live website](https://invoiceflow-two-zeta.vercel.app) and [health check](https://invoiceflow-28ev.onrender.com/health). Expect `healthy` and both database flags true. Allow time for the service to start.
@@ -62,5 +66,6 @@ Optional second run in a separate test account — “Create a USD draft for Sam
 - [ ] Published URL and PDF work in a signed-out browser.
 - [ ] Paid filter and refreshed dashboard agree.
 - [ ] Separate test account cannot see the first account's private draft.
-- [ ] Redacted screenshots and a 3–5 minute recording captured.
+- [x] Redacted screenshots and sample PDF included.
+- [ ] Record the 3–5 minute walkthrough.
 - [ ] Reviewer access and test data retired after evaluation.

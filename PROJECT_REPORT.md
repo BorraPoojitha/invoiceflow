@@ -4,7 +4,7 @@
 
 ## Abstract
 
-InvoiceFlow turns service descriptions into stored invoices through a browser or six authenticated Claude tools. Both entry points share validation, decimal calculations and persistence. A worked example produces ₹41,300 from ₹35,000 of work and 18% tax. Automated tests and prior live protocol checks support the core workflow. The security review retired the exposed test accounts and verified the new database policies. A direct Claude interface demonstration and email delivery check remain outstanding.
+InvoiceFlow turns service descriptions into stored invoices through a browser or six authenticated Claude tools. Both entry points share validation, decimal calculations and persistence. A worked example produces ₹41,300 from ₹35,000 of work and 18% tax. Automated tests and prior live protocol checks support the core workflow. The security review retired the exposed test accounts and verified the new database policies. The [visual walkthrough](#visual-walkthrough) includes the delivered confirmation email, the connected Claude interface and the saved draft.
 
 ## Introduction and problem statement
 
@@ -179,6 +179,106 @@ sequenceDiagram
 
 Claude handles language interpretation externally. InvoiceFlow does not call an inference API. The provider binds each code and refresh grant to a user. A client ID identifies the integration, which can serve many users. Looking up an owner by that client ID would mix users. The current provider preserves the subject on refresh, rejects replay and uses FastMCP's claims-aware access token. No raw token parsing is needed inside a tool. The configured read scope is shared by all handlers. Separate write enforcement and durable grant storage remain future work.
 
+## Visual walkthrough
+
+[View all 13 images](docs/screenshots/README.md) · [Download INV-1001 (PDF)](docs/screenshots/INV-1001.pdf)
+
+<details>
+<summary>Figures 01–05 · Account access, dashboard and invoice management</summary>
+
+### 01 · Landing page
+
+The public site introduces invoice creation by conversation and previews the ABC Technologies example.
+
+![Landing page](docs/screenshots/01-landing.png)
+
+### 02 · Sign-in and account recovery
+
+Returning users can sign in or request a password reset. New users can register from the same page.
+
+![Sign-in and account recovery](docs/screenshots/02-sign-in.png)
+
+### 03 · Supabase confirmation email
+
+The inbox shows a delivered confirmation request. The image does not establish whether the recipient followed the link.
+
+![Supabase confirmation email](docs/screenshots/03-confirmation-email.png)
+
+### 04 · Dashboard with 16 invoices
+
+The dashboard reconciles ₹10,67,310 invoiced against ₹3,56,950 paid and ₹7,10,360 outstanding.
+
+![Dashboard with 16 invoices](docs/screenshots/04-dashboard.png)
+
+### 05 · Invoice list and status controls
+
+The list shows Draft, Unpaid and Paid invoices with client, amount, due date and row actions.
+
+![Invoice list and status controls](docs/screenshots/05-invoices.png)
+
+</details>
+
+### Claude and the saved invoice
+
+The project owner captured the connector and a successful draft creation in Claude. The connected tool list establishes discovery. The conversation documents one operation, **create_invoice**. The separate protocol tests cover all six operations.
+
+![Connected tools in Claude](docs/screenshots/07-claude-tools.png)
+
+![Claude creates INV-1001](docs/screenshots/08-claude-draft.png)
+
+The website and downloaded document match the conversation on the client, number and dates. INV-1001 was issued on 12 December 2026 and due on 27 December 2026. The three prices add to ₹35,000. With zero discount, 18% tax adds ₹6,300. The reviewer guide introduces a discount in a later exercise.
+
+![INV-1001 in the web editor](docs/screenshots/09-editor.png)
+
+<details>
+<summary>Figure 06 · Connector setup in InvoiceFlow</summary>
+
+### 06 · InvoiceFlow connector instructions
+
+InvoiceFlow provides the remote MCP address, setup steps, six tool names and a sample prompt.
+
+![InvoiceFlow connector instructions](docs/screenshots/06-connect-claude.png)
+
+</details>
+
+<details>
+<summary>Figure 10 · Original invoice PDF preview</summary>
+
+### 10 · PDF of INV-1001
+
+The [original PDF](docs/screenshots/INV-1001.pdf) shows ₹35,000 subtotal, ₹6,300 tax and ₹41,300 total.
+
+![PDF of INV-1001](docs/screenshots/10-invoice-pdf.png)
+
+</details>
+
+### Publication and payment
+
+A separate live browser run used DEMO-2001. The signed-out view preserved the ₹29,500 total. After recording payment, the same invoice appeared under Paid.
+
+<details>
+<summary>Figures 11–13 · Manual creation, recipient view and recorded payment</summary>
+
+### 11 · Manual entry and live preview
+
+The separate Northwind Demo invoice DEMO-2001 includes a ₹25,000 workshop and ₹4,500 tax.
+
+![Manual entry and live preview](docs/screenshots/11-manual-draft.png)
+
+### 12 · Published invoice in a signed-out browser
+
+The recipient can view DEMO-2001 and download its PDF without signing in.
+
+![Published invoice in a signed-out browser](docs/screenshots/12-public-invoice.png)
+
+### 13 · Search and Paid filter
+
+Searching for DEMO-2001 with Paid selected returns the same ₹29,500 invoice.
+
+![Search and Paid filter](docs/screenshots/13-paid-filter.png)
+
+</details>
+
 ## Testing methodology
 
 Run pytest only under `tests/`. Calculation tests use known results. PDF tests inspect embedded fonts and character mappings. The HTTP integration test mounts FastAPI with a substituted login dependency and invoice service, performs real authorization-code exchanges, then invokes tools for two owners through the same client. It checks identity propagation independently of Supabase availability. Live checks from the preceding implementation work complement these tests.
@@ -198,11 +298,12 @@ Run pytest only under `tests/`. Calculation tests use known results. PDF tests i
 | Live PDF rendering | Passed in prior run at 50fa69b | Private downloads for four currencies and public INR PDF. Six symbols per sample and both font weights verified |
 | Credential retirement | Verified live | Three enabled accounts associated with the old reviewer instructions and two test utilities were disabled. Passwords were replaced and discarded. Zero remaining Supabase session rows for those users. No accounts or invoices were removed during rotation |
 | Fresh signup and confirmation | Passed via generated signup link | Supabase generated a signup link for a temporary account. Verification set the confirmation timestamp and browser password login succeeded. No mailbox delivery or browser signup form was tested |
-| Production browser | Passed in headless Chrome | Live Vercel UI and Render API, no request mocks. Created a ?29,500 invoice, edited quantity to two, downloaded a PDF, published, opened the guest view and marked Paid. Search by client and number and Draft/Paid filters passed. Dashboard showed one invoice, ?59,000 invoiced and paid, zero outstanding |
+| Production browser | Passed in headless Chrome | Live Vercel UI and Render API, no request mocks. Created a ₹29,500 invoice, edited quantity to two, downloaded a PDF, published, opened the guest view and marked Paid. Search by client and number and Draft/Paid filters passed. Dashboard showed one invoice, ₹59,000 invoiced and paid, zero outstanding |
 | Direct Supabase isolation | Passed live | Two fresh identities tested in both directions. Owner reads succeeded. Anonymous invoice and line reads returned 401. The other user saw empty arrays for drafts and published records. Cross-user and anonymous update and delete attempts affected no rows |
 | REST and sharing | Passed live | Foreign invoice details, private PDF, replacement, publication, payment and deletion returned 404. Valid public JSON and PDF worked after migration. Invalid links returned 404 |
 | OAuth and MCP | Passed live | Same registered client, two PKCE exchanges, refresh rotation and replay rejection. Each account invoked all six tools. Private reads and mutations remained scoped to the correct user |
-| Manual evidence | Pending | Actual email delivery, browser signup and direct Claude UI walkthrough. See the [reviewer checklist](REVIEWER_GUIDE.md) |
+| Confirmation email | Owner-supplied screenshot | [Inbox capture](docs/screenshots/03-confirmation-email.png) shows receipt. A separate live signup returned 200, but the test alias confirmation timed out. |
+| Claude application | Owner-supplied screenshots | [Connected tools](docs/screenshots/07-claude-tools.png), [creation result](docs/screenshots/08-claude-draft.png) and [matching editor](docs/screenshots/09-editor.png). The other five operations were tested through the protocol. |
 | Infrastructure | Pending | No new-project provisioning or load test |
 
 The live verification removed only the temporary accounts it created and their associated test rows. The credential review used account status and administrative rotation without replaying published passwords. The project did not require changing any deployment keys. Historical commits were retained.
@@ -228,10 +329,10 @@ The repository implements a shared workflow for drafting, editing, publishing, d
 
 ## Future scope and conclusion
 
-First address tool-specific write scopes, atomic persistence and durable OAuth sessions. Next add multi-page PDFs, currency-aware reporting, overdue reminders and editable business profiles. Longer-term opportunities include team approvals, reconciliation and regional tax templates. The MVP demonstrates a functioning shared service. Submission still needs the direct Claude demonstration and reviewer evidence described below.
+First address tool-specific write scopes, atomic persistence and durable OAuth sessions. Next add multi-page PDFs, currency-aware reporting, overdue reminders and editable business profiles. Longer-term opportunities include team approvals, reconciliation and regional tax templates. The MVP demonstrates a functioning shared service. The submitted captures document invoice creation in Claude. The video script covers the remaining presentation steps.
 
 ## References
 
 - [Project brief and roadmap](ASSIGNMENT.md), [SQL migration](supabase/migration.sql), [backend dependencies](backend/requirements.txt), [frontend package](frontend/package.json).
 - [Render configuration](render.yaml), [container image](Dockerfile), [Vercel configuration](vercel.json), [Lato license](backend/fonts/OFL.txt).
-- [Reviewer procedure](REVIEWER_GUIDE.md), [recording plan](DEMO_SCRIPT.md), [evidence checklist](docs/screenshots/README.md).
+- [Reviewer procedure](REVIEWER_GUIDE.md), [recording plan](DEMO_SCRIPT.md), [screenshot gallery](docs/screenshots/README.md).
